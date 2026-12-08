@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "itp_shim.h"
+#include "itp_mhk.h"
 #include "itp_packets.h"
 
 // The library expects the application to provide these.
@@ -49,7 +50,28 @@ static void test_state_download_unset_setpoints() {
   expect_byte("cool set, heat unset: cool", cool_only.raw_packet().get_payload_byte(PL_COOL_SETPOINT), 0xB1);
 }
 
+static void expect_temp(const char *what, float actual, float expected) {
+  if (actual != expected) {
+    printf("FAIL  %s: got %.2f, expected %.2f\n", what, actual, expected);
+    failures++;
+  } else {
+    printf("ok    %s\n", what);
+  }
+}
+
+// The MHK shows whole degrees Fahrenheit from its own table; mhk_temp_from_actual() picks the value that makes it
+// show the right one. Setpoints that are not on the half-degree grid must be corrected like their rounded value.
+static void test_mhk_fahrenheit_correction() {
+  expect_temp("18.0 C is sent as 17.5", mhk_temp_from_actual(18.0f), 17.5f);
+  expect_temp("64 F (17.78 C) is sent as 17.5", mhk_temp_from_actual(17.7778f), 17.5f);
+  expect_temp("66 F (18.89 C) is sent as 18.5", mhk_temp_from_actual(18.8889f), 18.5f);
+  expect_temp("16.0 C needs no correction", mhk_temp_from_actual(16.0f), 16.0f);
+  expect_temp("61 F (16.11 C) is sent as 16.0", mhk_temp_from_actual(16.1111f), 16.0f);
+  expect_temp("17.5 from the MHK is 18.0", mhk_temp_to_actual(17.5f), 18.0f);
+}
+
 int main() {
+  test_mhk_fahrenheit_correction();
   test_state_download_setpoints();
   test_state_download_unset_setpoints();
 

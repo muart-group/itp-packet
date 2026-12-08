@@ -21,6 +21,10 @@ float mhk_temp_from_actual(float actual_c) {
     return NAN;
   }
 
+  // The equipment and the MHK only deal in half degrees. A setpoint from elsewhere (e.g. 17.78 for 64 F) has to be
+  // on that grid before the lookup, or it misses the map and is rounded afterwards to the uncorrected value.
+  actual_c = std::round(actual_c * 2.0f) / 2.0f;
+
   auto match = mhk_rewrite_map_.find(actual_c);
   return match == mhk_rewrite_map_.end() ? actual_c : match->second;
 }
