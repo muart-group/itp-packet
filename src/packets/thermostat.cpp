@@ -1,5 +1,7 @@
 #include "thermostat.h"
 
+#include <cmath>
+
 namespace itp_packet {
 std::string ThermostatSensorStatusPacket::to_string() const {
   return ("Thermostat Sensor Status: " + Packet::to_string() + CONSOLE_COLOR_PURPLE +
@@ -106,14 +108,14 @@ ThermostatStateDownloadResponsePacket &ThermostatStateDownloadResponsePacket::se
 }
 
 ThermostatStateDownloadResponsePacket &ThermostatStateDownloadResponsePacket::set_heat_setpoint(float heat_setpoint) {
-  uint8_t temp_a = heat_setpoint != NAN ? ITPUtils::deg_c_to_temp_scale_a(heat_setpoint) : 0x00;
+  uint8_t temp_a = std::isnan(heat_setpoint) ? 0x00 : ITPUtils::deg_c_to_temp_scale_a(heat_setpoint);
 
   pkt_.set_payload_byte(PLINDEX_HEAT_SETPOINT, temp_a);
   return *this;
 }
 
 ThermostatStateDownloadResponsePacket &ThermostatStateDownloadResponsePacket::set_cool_setpoint(float cool_setpoint) {
-  uint8_t temp_a = cool_setpoint != NAN ? ITPUtils::deg_c_to_temp_scale_a(cool_setpoint) : 0x00;
+  uint8_t temp_a = std::isnan(cool_setpoint) ? 0x00 : ITPUtils::deg_c_to_temp_scale_a(cool_setpoint);
 
   pkt_.set_payload_byte(PLINDEX_COOL_SETPOINT, temp_a);
   return *this;

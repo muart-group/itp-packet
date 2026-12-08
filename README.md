@@ -36,3 +36,8 @@ esphome:
     - itp-packet=file:///workspaces/itp-packet
 ```
 
+## Tests
+`test/` holds host tests that build the library with your machine's compiler (C++20) and need no hardware:
+```sh
+test/run.sh
+```
