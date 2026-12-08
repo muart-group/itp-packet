@@ -70,8 +70,25 @@ static void test_mhk_fahrenheit_correction() {
   expect_temp("17.5 from the MHK is 18.0", mhk_temp_to_actual(17.5f), 18.0f);
 }
 
+// In enhanced mode the MHK keeps sending the setpoint it last uploaded until it adopts a state download.
+static void test_mhk_resolve_target_temp() {
+  MHKState mhk;
+  expect_temp("nothing uploaded yet: passed through", mhk_resolve_target_temp(18.5f, mhk, 17.0f, 23.0f), 18.5f);
+
+  mhk.heat_setpoint = 18.5f;
+  mhk.cool_setpoint = 23.0f;
+  expect_temp("in sync: passed through", mhk_resolve_target_temp(18.5f, mhk, 18.5f, 23.0f), 18.5f);
+  expect_temp("stale heat setpoint is replaced", mhk_resolve_target_temp(18.5f, mhk, 17.0f, 23.0f), 17.0f);
+  expect_temp("adapter setpoint off the grid is rounded", mhk_resolve_target_temp(18.5f, mhk, 17.2222f, 23.0f), 17.0f);
+  expect_temp("sub-step difference is not a change", mhk_resolve_target_temp(18.5f, mhk, 18.6111f, 23.0f), 18.5f);
+  expect_temp("stale cool setpoint is replaced", mhk_resolve_target_temp(23.0f, mhk, 18.5f, 24.0f), 24.0f);
+  expect_temp("a new value from the MHK wins", mhk_resolve_target_temp(19.0f, mhk, 17.0f, 23.0f), 19.0f);
+  expect_temp("unset adapter setpoint: passed through", mhk_resolve_target_temp(18.5f, mhk, NAN, 23.0f), 18.5f);
+}
+
 int main() {
   test_mhk_fahrenheit_correction();
+  test_mhk_resolve_target_temp();
   test_state_download_setpoints();
   test_state_download_unset_setpoints();
 

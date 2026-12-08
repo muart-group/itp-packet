@@ -82,6 +82,9 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
             return send_to_heatpump<RemoteTemperatureSetRequestPacket, SetResponsePacket>(raw_request_packet);
           }
         case SetCommand::SETTINGS:
+          if (enhanced_mhk_) {
+            raw_request_packet = keep_adapter_setpoint(raw_request_packet);
+          }
           // Send to cache for ThermostatCommandReceivedSensor
           sys_state_.cache_thermostat_packet(SettingsSetRequestPacket(std::move(raw_request_packet)), true);
           return send_to_heatpump<SettingsSetRequestPacket, SetResponsePacket>(raw_request_packet);
@@ -180,6 +183,20 @@ RawPacket Thermostat::adjust_mhk_temperature(RawPacket &raw_pkt) {
   }
 }
 
+RawPacket Thermostat::keep_adapter_setpoint(RawPacket &raw_pkt) {
+  SettingsSetRequestPacket settings_pkt = SettingsSetRequestPacket(std::move(raw_pkt));
+  if (settings_pkt.get_flags() & 0x04) {  // target temperature is set
+    const float requested = settings_pkt.get_target_temp();
+    const float resolved = mhk_resolve_target_temp(requested, mhk_state_, heat_setpoint_, cooldry_setpoint_);
+    if (resolved != requested) {
+      ITP_LOGD(THERMOSTAT_TAG, "MHK has not adopted the new setpoint yet, sending %f instead of %f", resolved,
+               requested);
+      settings_pkt.set_target_temperature(resolved);
+    }
+  }
+  return settings_pkt.raw_packet();
+}
+
 void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   auto packet = ThermostatStateUploadPacket(std::move(raw_pkt));
   if (packet.get_flags() & 0x04) {
@@ -188,6 +205,7 @@ void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   if (packet.get_flags() & 0x08) {
     heat_setpoint_ =
         mhk_fahrenheit_correction_ ? mhk_temp_to_actual(packet.get_heat_setpoint()) : packet.get_heat_setpoint();
+    mhk_state_.heat_setpoint = heat_setpoint_;
     if (mhk_fahrenheit_correction_) {
       ITP_LOGD(THERMOSTAT_TAG, "handle_state_upload Fahrenheit Conversion %f -> %f", packet.get_heat_setpoint(),
                mhk_temp_to_actual(packet.get_heat_setpoint()));
@@ -196,6 +214,7 @@ void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   if (packet.get_flags() & 0x10) {
     cooldry_setpoint_ =
         mhk_fahrenheit_correction_ ? mhk_temp_to_actual(packet.get_cool_setpoint()) : packet.get_cool_setpoint();
+    mhk_state_.cool_setpoint = cooldry_setpoint_;
     if (mhk_fahrenheit_correction_) {
       ITP_LOGD(THERMOSTAT_TAG, "handle_state_upload Fahrenheit Conversion %f -> %f", packet.get_cool_setpoint(),
                mhk_temp_to_actual(packet.get_cool_setpoint()));

@@ -44,4 +44,21 @@ float mhk_temp_to_actual(float mhk_c) {
   return mhk_c;
 }
 
+static float round_to_half(float value) { return std::round(value * 2.0f) / 2.0f; }
+
+float mhk_resolve_target_temp(float requested, const MHKState &mhk, float adapter_heat, float adapter_cool) {
+  const float setpoints[2][2] = {{mhk.heat_setpoint, adapter_heat}, {mhk.cool_setpoint, adapter_cool}};
+  for (const auto &pair : setpoints) {
+    if (std::isnan(pair[0]) || std::isnan(pair[1])) {
+      continue;
+    }
+    const float uploaded = round_to_half(pair[0]);
+    const float adapter = round_to_half(pair[1]);
+    if (round_to_half(requested) == uploaded && adapter != uploaded) {
+      return adapter;
+    }
+  }
+  return requested;
+}
+
 }  // namespace itp_packet

@@ -79,6 +79,8 @@ class Thermostat : public ITPPacketReader {
 
   void write_raw_packet_(const RawPacket &packet_to_send) const;
 
+  RawPacket keep_adapter_setpoint(RawPacket &raw_pkt);
+
   void handle_state_upload(RawPacket &raw_pkt);
   ThermostatStateDownloadResponsePacket get_state_download_response();
 
@@ -94,7 +96,7 @@ class Thermostat : public ITPPacketReader {
   float heat_setpoint_ = NAN;
   uint8_t auto_mode_ = 0x00;
 
-  // TODO: Remove this
+  // Setpoints the MHK last uploaded, i.e. what it will keep sending until it adopts a state download
   MHKState mhk_state_;
 };
 
