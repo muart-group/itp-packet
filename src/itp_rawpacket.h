@@ -86,6 +86,10 @@ class RawPacket {
 
   bool is_checksum_valid() const;
 
+  // Returns true if this packet could be the response to the given request: the matching response type and, for
+  // get requests, the same command. Requests of a type this library doesn't know accept any packet.
+  bool is_response_to(const RawPacket &request) const;
+
   // Returns the packet type byte
   uint8_t get_packet_type() const { return packet_bytes_[PACKET_HEADER_INDEX_PACKET_TYPE]; };
   // Returns the first byte of the payload, often used as a command

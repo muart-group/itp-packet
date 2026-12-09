@@ -59,16 +59,29 @@ void Heatpump::loop() {
 
     // Otherwise, try to read a response packet
     else if (std::optional<RawPacket> pkt = check_for_packet()) {
-      // If we get a packet, read it into the response and resume the awaiter
-      current_request_ctx_->raw_response = pkt;
-      current_request_ctx_->handle.resume();
-      current_request_ctx_ = nullptr;
+      if (pkt->is_response_to(current_request_ctx_->request.raw_packet())) {
+        // If we get the response, read it into the context and resume the awaiter
+        current_request_ctx_->raw_response = pkt;
+        current_request_ctx_->handle.resume();
+        current_request_ctx_ = nullptr;
+      } else {
+        // Anything else is the late response to a request that already timed out. Taking it as this request's
+        // response would leave every following request one response behind, so drop it and keep waiting.
+        ITP_LOGW(HEATPUMP_TAG, "Discarding unexpected %x packet while waiting for response to %x packet.",
+                 pkt->get_packet_type(), current_request_ctx_->request.get_packet_type());
+      }
     }
     // If we don't get one and haven't timed out, we'll keep waiting...
   } else if (!request_queue_.empty()) {
     // Otherwise if there's a request in the queue, pop and send.
     current_request_ctx_ = std::move(request_queue_.front());
     request_queue_.pop();  // Pop empty pointer (we're holding it in current_request_ctx_ now)
+
+    // The heat pump only speaks when spoken to, so anything already waiting was meant for an earlier request.
+    if (size_t discarded = discard_pending_bytes()) {
+      ITP_LOGW(HEATPUMP_TAG, "Discarded %u stale byte(s) from heat pump before sending request.",
+               (unsigned) discarded);
+    }
 
     write_raw_packet_(current_request_ctx_->request.raw_packet());
     packet_sent_millis_ = itp_millis();

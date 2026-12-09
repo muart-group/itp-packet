@@ -32,6 +32,8 @@ class ITPPacketReader {
   uint8_t packet_buffer_[PACKET_MAX_SIZE];
   uint8_t buffer_position_ = 0;
   std::optional<RawPacket> check_for_packet();
+  // Throws away everything waiting to be read (and any partly-read packet). Returns the number of bytes dropped.
+  size_t discard_pending_bytes();
 
  private:
   const char *log_name_;
