@@ -3,6 +3,7 @@
 #include <bit>
 #include <cstring>
 #include <ctime>
+#include <cmath>
 #include <math.h>
 #include <string>
 #include <type_traits>
@@ -30,9 +31,10 @@ class ITPUtils {
 
   static float temp_scale_a_to_deg_c(const uint8_t value) { return (float) (value - 128) / 2.0f; }
 
+  // NaN (no value) encodes as 0x00, which readers treat as "not provided"
   static uint8_t deg_c_to_temp_scale_a(const float value) {
     // Special cases
-    if (value < -64)
+    if (std::isnan(value) || value < -64)
       return 0;
     if (value > 63.5f)
       return 0xFF;
@@ -45,8 +47,8 @@ class ITPUtils {
   }
 
   static uint8_t deg_c_to_legacy_target_temp(const float value) {
-    // Special cases per docs
-    if (value < 16)
+    // Special cases per docs (NaN has no encoding here; treat it as below range rather than casting it)
+    if (std::isnan(value) || value < 16)
       return 0x0F;
     if (value > 31.5)
       return 0x10;
@@ -57,7 +59,7 @@ class ITPUtils {
   static float legacy_hp_room_temp_to_deg_c(const uint8_t value) { return (float) value + 10; }
 
   static uint8_t deg_c_to_legacy_hp_room_temp(const float value) {
-    if (value < 10)
+    if (std::isnan(value) || value < 10)
       return 0x00;
     if (value > 41)
       return 0x1F;
@@ -68,7 +70,7 @@ class ITPUtils {
   static float legacy_ts_room_temp_to_deg_c(const uint8_t value) { return 8 + ((float) value * 0.5f); }
 
   static uint8_t deg_c_to_legacy_ts_room_temp(const float value) {
-    if (value < 8)
+    if (std::isnan(value) || value < 8)
       return 0x00;
     if (value > 39.5f)
       return 0x3F;

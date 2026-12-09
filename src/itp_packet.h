@@ -29,6 +29,19 @@ const std::array<std::string, 7> ACTUAL_FAN_SPEED_NAMES = {"Off",  "Very Low",  
 
 const std::array<std::string, 5> THERMOSTAT_BATTERY_STATE_NAMES = {"OK", "Low", "Critical", "Replace", "Unknown"};
 
+// Bounds-checked lookups for the tables above. The index comes straight off the wire, so a value this library
+// doesn't know about must not be used to index the arrays directly.
+inline const std::string &actual_fan_speed_name(uint8_t actual_fan_speed) {
+  static const std::string unknown = "Unknown";
+  return actual_fan_speed < ACTUAL_FAN_SPEED_NAMES.size() ? ACTUAL_FAN_SPEED_NAMES[actual_fan_speed] : unknown;
+}
+
+inline const std::string &thermostat_battery_state_name(uint8_t battery_state) {
+  return THERMOSTAT_BATTERY_STATE_NAMES[battery_state < THERMOSTAT_BATTERY_STATE_NAMES.size()
+                                            ? battery_state
+                                            : THERMOSTAT_BATTERY_STATE_NAMES.size() - 1];
+}
+
 class PacketProcessor;
 
 // Generic Base Packet wrapper over RawPacket

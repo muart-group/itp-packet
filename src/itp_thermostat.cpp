@@ -64,7 +64,7 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
           if (enhanced_mhk_) {
             return send_immediately(ThermostatABGetResponsePacket());
           } else {
-            return send_to_heatpump<GetRequestPacket, ThermostatStateDownloadResponsePacket>(raw_request_packet);
+            return send_to_heatpump<GetRequestPacket, ThermostatABGetResponsePacket>(raw_request_packet);
           }
         default:
           // Unknown GET_REQUEST goes to default

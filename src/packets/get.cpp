@@ -26,7 +26,7 @@ std::string RunStateGetResponsePacket::to_string() const {
   return ("RunState Response: " + Packet::to_string() + "\n " + CONSOLE_COLOR_PURPLE +
           "ServiceFilter:" + (service_filter() ? "Yes" : "No") + " Defrost:" + (in_defrost() ? "Yes" : "No") +
           " Preheat:" + (in_preheat() ? "Yes" : "No") + " Standby:" + (in_standby() ? "Yes" : "No") +
-          " ActualFan:" + ACTUAL_FAN_SPEED_NAMES[get_actual_fan_speed()] + " (" +
+          " ActualFan:" + actual_fan_speed_name(get_actual_fan_speed()) + " (" +
           std::to_string(get_actual_fan_speed()) + ")" + " AutoMode:" + ITPUtils::format_hex(get_auto_mode()));
 }
 std::string StatusGetResponsePacket::to_string() const {
@@ -79,6 +79,8 @@ bool SettingsGetResponsePacket::is_i_see_enabled() const {
 }
 
 SettingsGetResponsePacket &SettingsGetResponsePacket::set_target_temperature(const float temperature_degrees_c) {
+  if (std::isnan(temperature_degrees_c))
+    return *this;
   pkt_.set_payload_byte(PLINDEX_TARGETTEMP_LEGACY, ITPUtils::deg_c_to_legacy_target_temp(temperature_degrees_c));
   pkt_.set_payload_byte(PLINDEX_TARGETTEMP, ITPUtils::deg_c_to_temp_scale_a(temperature_degrees_c));
   return *this;
@@ -116,6 +118,8 @@ uint32_t CurrentTempGetResponsePacket::get_runtime_minutes() const {
 }
 
 CurrentTempGetResponsePacket &CurrentTempGetResponsePacket::set_current_temperature(float temperature_degrees_c) {
+  if (std::isnan(temperature_degrees_c))
+    return *this;
   pkt_.set_payload_byte(PLINDEX_CURRENTTEMP_LEGACY, ITPUtils::deg_c_to_legacy_hp_room_temp(temperature_degrees_c));
   pkt_.set_payload_byte(PLINDEX_CURRENTTEMP, ITPUtils::deg_c_to_temp_scale_a(temperature_degrees_c));
   return *this;
