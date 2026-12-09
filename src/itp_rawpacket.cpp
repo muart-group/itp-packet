@@ -44,6 +44,23 @@ RawPacket &RawPacket::update_checksum_() {
 
 bool RawPacket::is_checksum_valid() const { return packet_bytes_[checksum_index_] == calculate_checksum_(); }
 
+bool RawPacket::is_response_to(const RawPacket &request) const {
+  switch (static_cast<PacketType>(request.get_packet_type())) {
+    case PacketType::GET_REQUEST:
+      // Get responses repeat the command they answer
+      return get_packet_type() == static_cast<uint8_t>(PacketType::GET_RESPONSE) &&
+             get_command() == request.get_command();
+    case PacketType::SET_REQUEST:
+      return get_packet_type() == static_cast<uint8_t>(PacketType::SET_RESPONSE);
+    case PacketType::CONNECT_REQUEST:
+      return get_packet_type() == static_cast<uint8_t>(PacketType::CONNECT_RESPONSE);
+    case PacketType::IDENTIFY_REQUEST:
+      return get_packet_type() == static_cast<uint8_t>(PacketType::IDENTIFY_RESPONSE);
+    default:
+      return true;
+  }
+}
+
 // Sets a payload byte and automatically updates the packet checksum
 RawPacket &RawPacket::set_payload_byte(const uint8_t payload_byte_index, const uint8_t value) {
   packet_bytes_[PACKET_HEADER_SIZE + payload_byte_index] = value;

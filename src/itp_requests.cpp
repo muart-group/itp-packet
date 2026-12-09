@@ -64,4 +64,16 @@ std::optional<RawPacket> ITPPacketReader::check_for_packet() {
   return std::nullopt;  // No packet yet
 }
 
+size_t ITPPacketReader::discard_pending_bytes() {
+  size_t discarded = buffer_position_;
+  buffer_position_ = 0;
+
+  uint8_t dropped_byte;
+  while (byte_provider_.available() > 0 && byte_provider_.read_byte(&dropped_byte)) {
+    discarded++;
+  }
+
+  return discarded;
+}
+
 }  // namespace itp_packet
