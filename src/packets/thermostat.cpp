@@ -6,7 +6,7 @@ namespace itp_packet {
 std::string ThermostatSensorStatusPacket::to_string() const {
   return ("Thermostat Sensor Status: " + Packet::to_string() + CONSOLE_COLOR_PURPLE +
           "\n Indoor RH: " + std::to_string(get_indoor_humidity_percent()) + "%" +
-          "  MHK Battery: " + THERMOSTAT_BATTERY_STATE_NAMES[get_thermostat_battery_state()] + "(" +
+          "  MHK Battery: " + thermostat_battery_state_name(get_thermostat_battery_state()) + "(" +
           std::to_string(get_thermostat_battery_state()) + ")" +
           "  Sensor Flags: " + std::to_string(get_sensor_flags()));
 }
@@ -63,7 +63,7 @@ struct tm ThermostatStateUploadPacket::get_thermostat_timestamp() const {
   // Incoming data from thermostat is big-endian, ensure that it's still that way for bitwise operations
   raw_timestamp = ITPUtils::to_big_endian(raw_timestamp);
 
-  struct tm return_timestamp;
+  struct tm return_timestamp{};  // Zero the fields the packet does not carry (tm_wday, tm_yday, tm_isdst)
 
   return_timestamp.tm_sec = raw_timestamp & 63;
   return_timestamp.tm_min = (raw_timestamp >> 6) & 63;
