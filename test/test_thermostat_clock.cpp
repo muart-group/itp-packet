@@ -187,8 +187,9 @@ static void test_fallback_clock() {
   clock_upload(thermostat, thermostat_uart, pack(2026, 12, 10, 11, 21, 39));
   now_ms = start + 5000;
   payload = state_download(thermostat, thermostat_uart);
-  expect("MHK with a clock: its clock is sent back, 5 s on",
-         payload.size() == 16 && sent_timestamp(payload) == pack(2026, 12, 10, 11, 21, 44) && payload[PL_FLAGS] == 0x07);
+  expect(
+      "MHK with a clock: its clock is sent back, 5 s on",
+      payload.size() == 16 && sent_timestamp(payload) == pack(2026, 12, 10, 11, 21, 44) && payload[PL_FLAGS] == 0x07);
 
   // Its later reports (which now follow the fallback clock) don't restart it
   clock_upload(thermostat, thermostat_uart, pack(2026, 12, 10, 11, 21, 40));
