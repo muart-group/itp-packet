@@ -16,6 +16,10 @@ static constexpr char HEATPUMP_TAG[] = "mitsubishi_itp.heatpump";
 
 const size_t MAX_INFLIGHT_COMMANDS = 4;
 
+// Requests in a row that may time out before the heat pump is treated as disconnected and the connect handshake
+// is sent again. Deliberately high: some units never answer certain requests, and one answer resets the count.
+const uint8_t MAX_CONSECUTIVE_TIMEOUTS = 15;
+
 class Heatpump;
 
 class ClimateCommand {
@@ -97,6 +101,7 @@ class Heatpump : public ITPPacketReader {
   uint32_t packet_sent_millis_ = 0;
 
   bool connected_ = false;
+  uint8_t consecutive_timeouts_ = 0;  // Requests timed out since the last response
 
   bool zones_enabled_ = false;
 

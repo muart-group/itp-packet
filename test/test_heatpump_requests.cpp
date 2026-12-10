@@ -52,7 +52,12 @@ struct SimulatedUnit : ITPByteProvider {
   std::vector<Pending> pending;  // Responses still "in transit"
   uint32_t response_delay_ms = 20;
   int late_request = -1;  // Number of the one request to answer after the library's 1000 ms timeout
+  bool silent = false;    // Unplugged or powered off: requests go unanswered
+  bool needs_connect = false;  // Restarted: answers nothing until it has had a connect request
   int requests = 0;
+  int connect_requests = 0;
+  bool ignore_zone_requests = false;  // Like equipment without zones: that one request never gets an answer
+  int ignored = 0;
   uint8_t next_marker = 1;
 
   size_t available() override { return rx.size(); }
@@ -68,6 +73,20 @@ struct SimulatedUnit : ITPByteProvider {
   }
   void write_array(const uint8_t *data, size_t len) override {
     requests++;
+    const bool is_connect = data[PACKET_HEADER_INDEX_PACKET_TYPE] == static_cast<uint8_t>(PacketType::CONNECT_REQUEST);
+    if (is_connect)
+      connect_requests++;
+    if (silent)
+      return;
+    if (is_connect)
+      needs_connect = false;
+    else if (needs_connect)
+      return;
+    if (ignore_zone_requests && data[PACKET_HEADER_INDEX_PACKET_TYPE] == static_cast<uint8_t>(PacketType::GET_REQUEST) &&
+        data[PACKET_HEADER_SIZE] == static_cast<uint8_t>(GetCommand::ZONE_STATE)) {
+      ignored++;
+      return;
+    }
     const uint32_t delay = requests == late_request ? 1200 : response_delay_ms;
     if (next_marker == 0xEE)  // Reserved for the stale packet in test_stale_response_while_idle
       next_marker++;
@@ -191,10 +210,63 @@ static void test_stale_response_while_idle() {
   expect("the stale packet is not used", !receiver.saw_stale_run_state);
 }
 
+// A unit that stops answering must be noticed, reported as disconnected, and sent the connect handshake again.
+static void test_reconnect_after_silence() {
+  now_ms = 0;
+  SimulatedUnit unit;
+  ITPSystemState state;
+  CountingReceiver receiver;
+  state.register_receiver(&receiver);
+  Heatpump heatpump(&unit, &state);
+
+  run(unit, heatpump, 20000);
+  expect("connected after start", state.is_connected());
+  expect("one connect request at start", unit.connect_requests == 1);
+
+  // The unit loses power: nothing is answered
+  unit.silent = true;
+  const uint32_t silent_from = now_ms;
+  while (state.is_connected() && now_ms - silent_from < 300000)
+    run(unit, heatpump, 10);
+  printf("      reported disconnected after %u s of silence\n", (unsigned) ((now_ms - silent_from) / 1000));
+  expect("a silent unit is reported as disconnected", !state.is_connected());
+  expect("not before MAX_CONSECUTIVE_TIMEOUTS requests have timed out",
+         now_ms - silent_from >= MAX_CONSECUTIVE_TIMEOUTS * 1000u);
+
+  run(unit, heatpump, 30000);
+  expect("connect requests are retried while it is silent", unit.connect_requests > 2);
+  expect("still disconnected while it is silent", !state.is_connected());
+
+  // Power returns: like a real unit after a restart, it answers nothing until it gets a connect request
+  unit.silent = false;
+  unit.needs_connect = true;
+  const int received_before = receiver.received;
+  run(unit, heatpump, 30000);
+  expect("reconnected once the unit answers again", state.is_connected());
+  expect("updates resume after reconnecting", receiver.received > received_before);
+}
+
+// A unit that never answers one kind of request (zones, on most equipment) must not be taken for a dead one.
+static void test_unanswered_request_type_stays_connected() {
+  now_ms = 0;
+  SimulatedUnit unit;
+  ITPSystemState state;
+  Heatpump heatpump(&unit, &state);
+  heatpump.enable_zones(true);
+  unit.ignore_zone_requests = true;
+
+  run(unit, heatpump, 600000);
+  expect("zone requests went unanswered", unit.ignored > MAX_CONSECUTIVE_TIMEOUTS);
+  expect("still connected with one request type never answered", state.is_connected());
+  expect("no reconnect attempts", unit.connect_requests == 1);
+}
+
 int main() {
   test_is_response_to();
   test_late_response();
   test_stale_response_while_idle();
+  test_reconnect_after_silence();
+  test_unanswered_request_type_stays_connected();
 
   if (failures) {
     printf("%d check(s) failed\n", failures);
