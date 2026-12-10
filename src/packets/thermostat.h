@@ -75,6 +75,10 @@ class ThermostatStateUploadPacket : public Packet {
   }
 
   struct tm get_thermostat_timestamp() const;
+  // True when the thermostat reports its time and that time is all zeros, i.e. it has no clock (seen on an MHK2
+  // after its batteries were removed).
+  bool reports_unset_clock() const;
+  bool reports_clock() const { return get_flags() & TSSF_TIMESTAMP; }
   uint8_t get_auto_mode() const;
   float get_heat_setpoint() const;
   float get_cool_setpoint() const;

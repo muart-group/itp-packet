@@ -76,6 +76,11 @@ struct tm ThermostatStateUploadPacket::get_thermostat_timestamp() const {
   return return_timestamp;
 }
 
+bool ThermostatStateUploadPacket::reports_unset_clock() const {
+  const uint8_t *raw = pkt_.get_payload_bytes(PLINDEX_THERMOSTAT_TIMESTAMP);
+  return reports_clock() && raw[0] == 0 && raw[1] == 0 && raw[2] == 0 && raw[3] == 0;
+}
+
 uint8_t ThermostatStateUploadPacket::get_auto_mode() const { return pkt_.get_payload_byte(PLINDEX_AUTO_MODE); }
 
 float ThermostatStateUploadPacket::get_heat_setpoint() const {

@@ -99,6 +99,8 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
         case SetCommand::THERMOSTAT_HELLO:
           // TODO: Log this info?
           if (enhanced_mhk_) {
+            // The MHK has (re)connected, perhaps after losing its clock: take the fallback clock from it again
+            fallback_clock_set_ = false;
             sys_state_.cache_thermostat_packet(ThermostatHelloPacket(std::move(raw_request_packet)), true);
             return send_immediately(SetResponsePacket());
           } else {
@@ -199,6 +201,13 @@ RawPacket Thermostat::keep_adapter_setpoint(RawPacket &raw_pkt) {
 
 void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   auto packet = ThermostatStateUploadPacket(std::move(raw_pkt));
+  if (packet.reports_clock() && !fallback_clock_set_) {
+    // Start the fallback clock from the MHK's own, or from a placeholder if it has none
+    fallback_clock_ = packet.reports_unset_clock() ? tm{.tm_mday = 1, .tm_mon = 0, .tm_year = 124}  // 2024-01-01
+                                                   : packet.get_thermostat_timestamp();
+    fallback_clock_millis_ = itp_millis();
+    fallback_clock_set_ = true;
+  }
   if (packet.get_flags() & 0x04) {
     auto_mode_ = packet.get_auto_mode();
   }
@@ -224,10 +233,42 @@ void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   sys_state_.cache_thermostat_packet(packet);  // Don't always notify to reduce repeated timestamp processing
 }
 
+// Moves the fallback clock on to now and returns it.
+tm Thermostat::fallback_clock_now_() {
+  static const uint8_t DAYS_IN_MONTH[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const uint32_t now = itp_millis();
+  const uint32_t elapsed_s = (now - fallback_clock_millis_) / 1000;
+  fallback_clock_millis_ += elapsed_s * 1000;  // Keep the remainder for next time
+
+  tm &t = fallback_clock_;
+  uint32_t seconds = t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec + elapsed_s;
+  for (; seconds >= 86400; seconds -= 86400) {
+    const int year = t.tm_year + 1900;
+    const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    if (++t.tm_mday > DAYS_IN_MONTH[t.tm_mon] + (t.tm_mon == 1 && leap ? 1 : 0)) {
+      t.tm_mday = 1;
+      if (++t.tm_mon > 11) {
+        t.tm_mon = 0;
+        t.tm_year++;
+      }
+    }
+  }
+  t.tm_hour = seconds / 3600;
+  t.tm_min = seconds / 60 % 60;
+  t.tm_sec = seconds % 60;
+  return t;
+}
+
 ThermostatStateDownloadResponsePacket Thermostat::get_state_download_response() {
   ThermostatStateDownloadResponsePacket response = ThermostatStateDownloadResponsePacket();
 
-  response = response.set_timestamp(get_timestruct_());
+  if (get_timestruct_) {
+    response = response.set_timestamp(get_timestruct_());
+  } else if (fallback_clock_set_) {
+    // No real time to give, but the MHK shows WAIT while it is sent none
+    ITP_LOGD(THERMOSTAT_TAG, "No time source, sending the clock taken from the MHK");
+    response = response.set_timestamp(fallback_clock_now_());
+  }
 
   response.set_auto_mode(auto_mode_);
   response.set_cool_setpoint(mhk_fahrenheit_correction_ ? mhk_temp_from_actual(cooldry_setpoint_) : cooldry_setpoint_);
