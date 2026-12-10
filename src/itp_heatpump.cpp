@@ -55,12 +55,23 @@ void Heatpump::loop() {
                current_request_ctx_->request.get_packet_type());
       current_request_ctx_->handle.resume();
       current_request_ctx_ = nullptr;
+
+      // A unit that has stopped answering altogether (restarted, unplugged) needs the connect handshake again
+      // before it will answer anything, so go back to connecting.
+      if (connected_ && ++consecutive_timeouts_ >= MAX_CONSECUTIVE_TIMEOUTS) {
+        ITP_LOGW(HEATPUMP_TAG, "No response to %u requests in a row, reconnecting to heat pump.",
+                 (unsigned) consecutive_timeouts_);
+        connected_ = false;
+        consecutive_timeouts_ = 0;
+        sys_state_.set_connected(false);
+      }
     }
 
     // Otherwise, try to read a response packet
     else if (std::optional<RawPacket> pkt = check_for_packet()) {
       if (pkt->is_response_to(current_request_ctx_->request.raw_packet())) {
         // If we get the response, read it into the context and resume the awaiter
+        consecutive_timeouts_ = 0;
         current_request_ctx_->raw_response = pkt;
         current_request_ctx_->handle.resume();
         current_request_ctx_ = nullptr;
