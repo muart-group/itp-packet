@@ -91,11 +91,15 @@ class Thermostat : public ITPPacketReader {
   // so without a source the state download normally carries no time and the MHK keeps its own clock.
   std::function<tm()> get_timestruct_;
   // An MHK2 shows WAIT, with no controls, while the state downloads carry no time. With no time source it is
-  // sent a clock started from the first time it reports after connecting (or from a placeholder if it reports
-  // none), so its clock carries on from where it was.
+  // sent a clock started from the first time it reports after connecting, so its clock carries on from where it
+  // was. The clock starts from a placeholder instead if the MHK reports none, or reports nothing in time.
+  static constexpr uint32_t FALLBACK_CLOCK_TIMEOUT_MS = 30000;  // An MHK2 reports within 15 s of its Hello
   bool fallback_clock_set_ = false;
   tm fallback_clock_{};                 // The fallback clock as of...
   uint32_t fallback_clock_millis_ = 0;  // ...this itp_millis()
+  bool fallback_clock_awaited_ = false;         // A state download has gone out with no time...
+  uint32_t fallback_clock_awaited_millis_ = 0;  // ...first at this itp_millis()
+  void start_fallback_clock_(const tm &from);
   tm fallback_clock_now_();
 
   float cooldry_setpoint_ = NAN;
