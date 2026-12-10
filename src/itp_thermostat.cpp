@@ -2,6 +2,9 @@
 
 namespace itp_packet {
 
+// Sent when there is no real time and the MHK has none of its own: 2024-01-01 00:00:00
+static const tm FALLBACK_CLOCK_PLACEHOLDER = {.tm_mday = 1, .tm_mon = 0, .tm_year = 124};
+
 Thermostat::Thermostat(ITPByteProvider *byte_provider, Heatpump *connected_heatpump, ITPSystemState *sys_state)
     : ITPPacketReader(byte_provider, "Thermostat"), connected_heatpump_{*connected_heatpump}, sys_state_{*sys_state} {}
 
@@ -101,6 +104,7 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
           if (enhanced_mhk_) {
             // The MHK has (re)connected, perhaps after losing its clock: take the fallback clock from it again
             fallback_clock_set_ = false;
+            fallback_clock_awaited_ = false;
             sys_state_.cache_thermostat_packet(ThermostatHelloPacket(std::move(raw_request_packet)), true);
             return send_immediately(SetResponsePacket());
           } else {
@@ -203,10 +207,8 @@ void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   auto packet = ThermostatStateUploadPacket(std::move(raw_pkt));
   if (packet.reports_clock() && !fallback_clock_set_) {
     // Start the fallback clock from the MHK's own, or from a placeholder if it has none
-    fallback_clock_ = packet.reports_unset_clock() ? tm{.tm_mday = 1, .tm_mon = 0, .tm_year = 124}  // 2024-01-01
-                                                   : packet.get_thermostat_timestamp();
-    fallback_clock_millis_ = itp_millis();
-    fallback_clock_set_ = true;
+    start_fallback_clock_(packet.reports_unset_clock() ? FALLBACK_CLOCK_PLACEHOLDER
+                                                       : packet.get_thermostat_timestamp());
   }
   if (packet.get_flags() & 0x04) {
     auto_mode_ = packet.get_auto_mode();
@@ -231,6 +233,12 @@ void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   }
 
   sys_state_.cache_thermostat_packet(packet);  // Don't always notify to reduce repeated timestamp processing
+}
+
+void Thermostat::start_fallback_clock_(const tm &from) {
+  fallback_clock_ = from;
+  fallback_clock_millis_ = itp_millis();
+  fallback_clock_set_ = true;
 }
 
 // Moves the fallback clock on to now and returns it.
@@ -264,10 +272,22 @@ ThermostatStateDownloadResponsePacket Thermostat::get_state_download_response() 
 
   if (get_timestruct_) {
     response = response.set_timestamp(get_timestruct_());
-  } else if (fallback_clock_set_) {
-    // No real time to give, but the MHK shows WAIT while it is sent none
-    ITP_LOGD(THERMOSTAT_TAG, "No time source, sending the clock taken from the MHK");
-    response = response.set_timestamp(fallback_clock_now_());
+  } else {
+    // No real time to give, but the MHK shows WAIT while it is sent none. Its own clock is the one to send, and
+    // it has not reported that yet when it asks for its first downloads, so those go out without a time.
+    if (!fallback_clock_set_) {
+      if (!fallback_clock_awaited_) {
+        fallback_clock_awaited_ = true;
+        fallback_clock_awaited_millis_ = itp_millis();
+      } else if (itp_millis() - fallback_clock_awaited_millis_ >= FALLBACK_CLOCK_TIMEOUT_MS) {
+        ITP_LOGW(THERMOSTAT_TAG, "The MHK has not reported its clock, sending a placeholder time");
+        start_fallback_clock_(FALLBACK_CLOCK_PLACEHOLDER);
+      }
+    }
+    if (fallback_clock_set_) {
+      ITP_LOGD(THERMOSTAT_TAG, "No time source, sending the fallback clock");
+      response = response.set_timestamp(fallback_clock_now_());
+    }
   }
 
   response.set_auto_mode(auto_mode_);

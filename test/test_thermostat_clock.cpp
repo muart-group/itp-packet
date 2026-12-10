@@ -238,10 +238,49 @@ static void test_fallback_clock() {
          payload.size() == 16 && sent_timestamp(payload) == pack(2026, 12, 10, 11, 14, 0));
 }
 
+// The MHK normally reports its clock within seconds of connecting. If it never does, it must not be left on WAIT.
+static void test_fallback_clock_timeout() {
+  FakeUart heatpump_uart, thermostat_uart;
+  ITPSystemState state;
+  Heatpump heatpump(&heatpump_uart, &state);
+  Thermostat thermostat(&thermostat_uart, &heatpump, &state);
+  thermostat.enchanced_mhk(true);
+
+  // The wait runs from the first download that had no time to send
+  uint32_t start = now_ms;
+  std::vector<uint8_t> payload = state_download(thermostat, thermostat_uart);
+  now_ms = start + 25000;
+  payload = state_download(thermostat, thermostat_uart);
+  expect("no report for 25 s: still no time sent", payload.size() == 16 && timestamp_is_zero(payload));
+
+  now_ms = start + 35000;
+  payload = state_download(thermostat, thermostat_uart);
+  expect("no report for 30 s: placeholder sent",
+         payload.size() == 16 && sent_timestamp(payload) == pack(2024, 1, 1, 0, 0, 0) && payload[PL_FLAGS] == 0x07);
+  now_ms = start + 35000 + 20000;
+  payload = state_download(thermostat, thermostat_uart);
+  expect("placeholder keeps running", payload.size() == 16 && sent_timestamp(payload) == pack(2024, 1, 1, 0, 0, 20));
+
+  // A Hello starts the wait again, and a report inside it is used as before
+  send_packet(thermostat, thermostat_uart, hello());
+  start = now_ms;
+  payload = state_download(thermostat, thermostat_uart);
+  expect("after a Hello: waiting for the MHK again", payload.size() == 16 && timestamp_is_zero(payload));
+  now_ms = start + 20000;
+  payload = state_download(thermostat, thermostat_uart);
+  expect("20 s after the Hello: still waiting", payload.size() == 16 && timestamp_is_zero(payload));
+  clock_upload(thermostat, thermostat_uart, pack(2026, 12, 10, 14, 30, 0));
+  now_ms = start + 200000;
+  payload = state_download(thermostat, thermostat_uart);
+  expect("a report inside the wait: the MHK's clock is used, not the placeholder",
+         payload.size() == 16 && (sent_timestamp(payload) >> 17) == (pack(2026, 12, 10, 0, 0, 0) >> 17));
+}
+
 int main() {
   test_no_time_source();
   test_time_source();
   test_fallback_clock();
+  test_fallback_clock_timeout();
 
   if (failures) {
     printf("%d check(s) failed\n", failures);
