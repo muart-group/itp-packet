@@ -47,9 +47,9 @@ static void test_name_lookups() {
   RawPacket run_state(PacketType::GET_RESPONSE, 16);
   run_state.set_payload_byte(0, static_cast<uint8_t>(GetCommand::RUN_STATE));
   run_state.set_payload_byte(PL_RUN_STATE_ACTUAL_FAN, 0x09);
-  expect("run state with unknown fan speed prints",
-         RunStateGetResponsePacket(std::move(run_state)).to_string().find("ActualFan:Unknown (9)") !=
-             std::string::npos);
+  expect(
+      "run state with unknown fan speed prints",
+      RunStateGetResponsePacket(std::move(run_state)).to_string().find("ActualFan:Unknown (9)") != std::string::npos);
 
   RawPacket sensor_status(PacketType::SET_REQUEST, 16);
   sensor_status.set_payload_byte(0, static_cast<uint8_t>(SetCommand::THERMOSTAT_SENSOR_STATUS));

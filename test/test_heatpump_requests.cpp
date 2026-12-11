@@ -51,8 +51,8 @@ struct SimulatedUnit : ITPByteProvider {
   std::deque<uint8_t> rx;        // Bytes that have arrived and are waiting to be read
   std::vector<Pending> pending;  // Responses still "in transit"
   uint32_t response_delay_ms = 20;
-  int late_request = -1;  // Number of the one request to answer after the library's 1000 ms timeout
-  bool silent = false;    // Unplugged or powered off: requests go unanswered
+  int late_request = -1;       // Number of the one request to answer after the library's 1000 ms timeout
+  bool silent = false;         // Unplugged or powered off: requests go unanswered
   bool needs_connect = false;  // Restarted: answers nothing until it has had a connect request
   int requests = 0;
   int connect_requests = 0;
@@ -82,7 +82,8 @@ struct SimulatedUnit : ITPByteProvider {
       needs_connect = false;
     else if (needs_connect)
       return;
-    if (ignore_zone_requests && data[PACKET_HEADER_INDEX_PACKET_TYPE] == static_cast<uint8_t>(PacketType::GET_REQUEST) &&
+    if (ignore_zone_requests &&
+        data[PACKET_HEADER_INDEX_PACKET_TYPE] == static_cast<uint8_t>(PacketType::GET_REQUEST) &&
         data[PACKET_HEADER_SIZE] == static_cast<uint8_t>(GetCommand::ZONE_STATE)) {
       ignored++;
       return;
@@ -201,8 +202,8 @@ static void test_stale_response_while_idle() {
   run(unit, heatpump, 500);
 
   // Run state is the first request of each update
-  unit.push(response_for(static_cast<uint8_t>(PacketType::GET_REQUEST), static_cast<uint8_t>(GetCommand::RUN_STATE),
-                         0xEE));
+  unit.push(
+      response_for(static_cast<uint8_t>(PacketType::GET_REQUEST), static_cast<uint8_t>(GetCommand::RUN_STATE), 0xEE));
   const int received_before = receiver.received;
   run(unit, heatpump, 20000);
 

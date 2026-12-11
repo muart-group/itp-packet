@@ -59,7 +59,7 @@ struct [[nodiscard("Task maintains coroutine frame and must be stored until rout
   Task() = default;
 
   // Move constructor: Steals the handle and nulls out the source
-  Task(Task && other) noexcept : handle(other.handle) { other.handle = nullptr; }
+  Task(Task &&other) noexcept : handle(other.handle) { other.handle = nullptr; }
 
   // Move assignment: Destroys any existing frame, steals the new one
   Task &operator=(Task &&other) noexcept {

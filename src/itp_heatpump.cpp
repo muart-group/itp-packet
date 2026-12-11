@@ -90,8 +90,7 @@ void Heatpump::loop() {
 
     // The heat pump only speaks when spoken to, so anything already waiting was meant for an earlier request.
     if (size_t discarded = discard_pending_bytes()) {
-      ITP_LOGW(HEATPUMP_TAG, "Discarded %u stale byte(s) from heat pump before sending request.",
-               (unsigned) discarded);
+      ITP_LOGW(HEATPUMP_TAG, "Discarded %u stale byte(s) from heat pump before sending request.", (unsigned) discarded);
     }
 
     write_raw_packet_(current_request_ctx_->request.raw_packet());
