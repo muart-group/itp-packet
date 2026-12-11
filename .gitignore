@@ -39,3 +39,6 @@
 
 # debug information files
 *.dwo
+
+# Host test build (test/run.sh)
+build/

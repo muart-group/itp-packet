@@ -1,13 +1,9 @@
 #!/bin/sh
-# Builds the library with the host compiler and runs the tests. Needs a C++20 compiler (set CXX to choose one).
-# Each test/*.cpp is its own program (with its own main and its own itp_log_write/itp_millis).
+# Builds the library and the tests with the host compiler and runs them. Needs CMake 3.20 or newer and a C++20
+# compiler (set CXX to choose one before the first run). GoogleTest is downloaded on the first run.
+# Arguments go to ctest, for example: test/run.sh -R MhkFahrenheit
 set -e
 cd "$(dirname "$0")/.."
-out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT
-for test in test/*.cpp; do
-  name="$(basename "$test" .cpp)"
-  echo "== $name"
-  "${CXX:-c++}" -std=c++20 -Isrc "$test" src/*.cpp src/packets/*.cpp -o "$out/$name"
-  "$out/$name"
-done
+cmake -S test -B build/test
+cmake --build build/test --parallel
+ctest --test-dir build/test --output-on-failure "$@"
