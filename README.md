@@ -41,3 +41,13 @@ esphome:
 ```sh
 test/run.sh
 ```
+
+## Formatting
+The code is formatted with clang-format 23.1.5 using the `.clang-format` in this repo. Other versions format a few things differently, so use this one (the script fetches it with pipx or uv):
+```sh
+test/format.sh          # format src/ and test/
+test/format.sh --check  # only report what would change
+```
+
+## CI
+Pull requests to `v2` and pushes to it run `test/run.sh` with gcc and clang, and `test/format.sh --check` (`.github/workflows/ci.yml`).
