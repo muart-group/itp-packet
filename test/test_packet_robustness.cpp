@@ -24,6 +24,14 @@ const uint8_t PL_RUN_STATE_ACTUAL_FAN = 4;
 const uint8_t PL_SENSOR_STATUS_BATTERY = 6;
 const uint8_t PL_STATE_UPLOAD_TIMESTAMP = 2;
 
+// A full-size get response for the given command, as the heat pump would send it. (A packet built with no
+// arguments has no length, so comparing two of them would compare nothing.)
+RawPacket get_response(GetCommand command) {
+  RawPacket pkt(PacketType::GET_RESPONSE, 16);
+  pkt.set_payload_byte(0, static_cast<uint8_t>(command));
+  return pkt;
+}
+
 TEST(NameLookups, KnownAndUnknownValues) {
   EXPECT_EQ(actual_fan_speed_name(2), "Low");
   EXPECT_EQ(actual_fan_speed_name(9), "Unknown");
@@ -51,7 +59,7 @@ TEST(NanTemperatures, ScaleAEncoder) {
 }
 
 TEST(NanTemperatures, SettingsResponseKeepsItsTarget) {
-  SettingsGetResponsePacket settings;
+  SettingsGetResponsePacket settings(get_response(GetCommand::SETTINGS));
   settings.set_target_temperature(21.0f);
   SettingsGetResponsePacket settings_before = settings;
   settings.set_target_temperature(NAN);
@@ -60,7 +68,7 @@ TEST(NanTemperatures, SettingsResponseKeepsItsTarget) {
 }
 
 TEST(NanTemperatures, CurrentTempResponseKeepsItsTemperature) {
-  CurrentTempGetResponsePacket current;
+  CurrentTempGetResponsePacket current(get_response(GetCommand::CURRENT_TEMP));
   current.set_current_temperature(19.5f);
   CurrentTempGetResponsePacket current_before = current;
   current.set_current_temperature(NAN);
