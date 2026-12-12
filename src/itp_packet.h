@@ -48,7 +48,7 @@ class PacketProcessor;
 class Packet {
  public:
   // TODO: Can I hide these in favor of from_rawpacket?
-  Packet(RawPacket &&pkt) : pkt_(std::move(pkt)){};
+  Packet(RawPacket &&pkt) : pkt_(std::move(pkt)) {};
   Packet();  // For optional<> construction
 
   // Only compares inner raw packet (ignoring extras like sequence_num and response_expected which should probably be

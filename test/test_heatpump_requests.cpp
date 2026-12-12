@@ -1,40 +1,26 @@
 // Host tests for how Heatpump pairs responses with requests, run against a simulated unit.
 // Build and run with test/run.sh.
 #include <cstdint>
-#include <cstdio>
 #include <deque>
 #include <vector>
 
+#include <gtest/gtest.h>
+
+#include "host.h"
 #include "itp_shim.h"
 #include "itp_packets.h"
 #include "itp_heatpump.h"
 
-static uint32_t now_ms = 0;
-
-// The library expects the application to provide these.
-namespace itp_packet {
-void itp_log_write(LogLevel, const char *, const char *) {}
-uint32_t itp_millis() { return now_ms; }
-}  // namespace itp_packet
-
 using namespace itp_packet;
+using itp_test::now_ms;
 
-static int failures = 0;
-
-static void expect(const char *what, bool ok) {
-  if (!ok) {
-    printf("FAIL  %s\n", what);
-    failures++;
-  } else {
-    printf("ok    %s\n", what);
-  }
-}
+namespace {
 
 // Payload byte the simulated unit stamps on every response, so each one is distinct (the system state only
 // forwards a packet to receivers when it differs from the last one of its type) and can be told apart in a test.
-static const uint8_t PL_MARKER = 15;
+const uint8_t PL_MARKER = 15;
 
-static RawPacket response_for(uint8_t request_type, uint8_t command, uint8_t marker) {
+RawPacket response_for(uint8_t request_type, uint8_t command, uint8_t marker) {
   RawPacket response(static_cast<PacketType>(request_type + 0x20), 16);
   response.set_payload_byte(0, command);
   response.set_payload_byte(PL_MARKER, marker);
@@ -51,8 +37,8 @@ struct SimulatedUnit : ITPByteProvider {
   std::deque<uint8_t> rx;        // Bytes that have arrived and are waiting to be read
   std::vector<Pending> pending;  // Responses still "in transit"
   uint32_t response_delay_ms = 20;
-  int late_request = -1;  // Number of the one request to answer after the library's 1000 ms timeout
-  bool silent = false;    // Unplugged or powered off: requests go unanswered
+  int late_request = -1;       // Number of the one request to answer after the library's 1000 ms timeout
+  bool silent = false;         // Unplugged or powered off: requests go unanswered
   bool needs_connect = false;  // Restarted: answers nothing until it has had a connect request
   int requests = 0;
   int connect_requests = 0;
@@ -82,13 +68,14 @@ struct SimulatedUnit : ITPByteProvider {
       needs_connect = false;
     else if (needs_connect)
       return;
-    if (ignore_zone_requests && data[PACKET_HEADER_INDEX_PACKET_TYPE] == static_cast<uint8_t>(PacketType::GET_REQUEST) &&
+    if (ignore_zone_requests &&
+        data[PACKET_HEADER_INDEX_PACKET_TYPE] == static_cast<uint8_t>(PacketType::GET_REQUEST) &&
         data[PACKET_HEADER_SIZE] == static_cast<uint8_t>(GetCommand::ZONE_STATE)) {
       ignored++;
       return;
     }
     const uint32_t delay = requests == late_request ? 1200 : response_delay_ms;
-    if (next_marker == 0xEE)  // Reserved for the stale packet in test_stale_response_while_idle
+    if (next_marker == 0xEE)  // Reserved for the stale packet in IgnoresStaleResponseWhileIdle
       next_marker++;
     pending.push_back(
         {now_ms + delay, response_for(data[PACKET_HEADER_INDEX_PACKET_TYPE], data[PACKET_HEADER_SIZE], next_marker++)});
@@ -128,14 +115,14 @@ struct CountingReceiver : ITPPacketReceiver {
   }
 };
 
-static void run(SimulatedUnit &unit, Heatpump &heatpump, uint32_t duration_ms) {
+void run(SimulatedUnit &unit, Heatpump &heatpump, uint32_t duration_ms) {
   for (uint32_t end_ms = now_ms + duration_ms; now_ms < end_ms; now_ms += 10) {
     unit.tick();
     heatpump.loop();
   }
 }
 
-static void test_is_response_to() {
+TEST(RawPacket, IsResponseTo) {
   RawPacket get_settings(PacketType::GET_REQUEST, 16);
   get_settings.set_payload_byte(0, static_cast<uint8_t>(GetCommand::SETTINGS));
   RawPacket set_settings(PacketType::SET_REQUEST, 16);
@@ -149,129 +136,104 @@ static void test_is_response_to() {
   const uint8_t set_request = static_cast<uint8_t>(PacketType::SET_REQUEST);
   const uint8_t connect_request = static_cast<uint8_t>(PacketType::CONNECT_REQUEST);
 
-  expect("get response for the same command", response_for(get_request, settings, 0).is_response_to(get_settings));
-  expect("get response for another command", !response_for(get_request, status, 0).is_response_to(get_settings));
-  expect("set response to a get request", !response_for(set_request, 0, 0).is_response_to(get_settings));
-  expect("set response to a set request", response_for(set_request, 0, 0).is_response_to(set_settings));
-  expect("get response to a set request", !response_for(get_request, settings, 0).is_response_to(set_settings));
-  expect("connect response to a connect request", response_for(connect_request, 0, 0).is_response_to(connect));
-  expect("get response to a connect request", !response_for(get_request, settings, 0).is_response_to(connect));
-  expect("anything to a request of unknown type", response_for(get_request, settings, 0).is_response_to(unknown));
+  EXPECT_TRUE(response_for(get_request, settings, 0).is_response_to(get_settings)) << "get response, same command";
+  EXPECT_FALSE(response_for(get_request, status, 0).is_response_to(get_settings)) << "get response, other command";
+  EXPECT_FALSE(response_for(set_request, 0, 0).is_response_to(get_settings)) << "set response to a get request";
+  EXPECT_TRUE(response_for(set_request, 0, 0).is_response_to(set_settings)) << "set response to a set request";
+  EXPECT_FALSE(response_for(get_request, settings, 0).is_response_to(set_settings)) << "get response to a set request";
+  EXPECT_TRUE(response_for(connect_request, 0, 0).is_response_to(connect)) << "connect response to a connect request";
+  EXPECT_FALSE(response_for(get_request, settings, 0).is_response_to(connect)) << "get response to a connect request";
+  EXPECT_TRUE(response_for(get_request, settings, 0).is_response_to(unknown)) << "anything to an unknown request type";
 }
 
-// One response that arrives after its request timed out must cost that one request, not every request after it.
-static void test_late_response() {
-  now_ms = 0;
+// A simulated unit, the system state with a receiver counting what gets through, and the Heatpump under test.
+class HeatpumpRequests : public itp_test::ClockTest {
+ protected:
+  void SetUp() override {
+    ClockTest::SetUp();
+    state.register_receiver(&receiver);
+  }
+  void run_for(uint32_t duration_ms) { run(unit, heatpump, duration_ms); }
+
   SimulatedUnit unit;
   ITPSystemState state;
   CountingReceiver receiver;
-  state.register_receiver(&receiver);
-  Heatpump heatpump(&unit, &state);
+  Heatpump heatpump{&unit, &state};
+};
 
-  run(unit, heatpump, 20000);  // Connect and settle into regular updates
-  expect("updates are received before the late response", receiver.received > 0);
+// One response that arrives after its request timed out must cost that one request, not every request after it.
+TEST_F(HeatpumpRequests, LateResponseCostsOnlyItsOwnRequest) {
+  run_for(20000);  // Connect and settle into regular updates
+  ASSERT_GT(receiver.received, 0) << "no updates before the late response";
 
   unit.late_request = unit.requests + 1;
   const int requests_before = unit.requests;
   const int received_before = receiver.received;
-  run(unit, heatpump, 60000);
+  run_for(60000);
 
   const int requests = unit.requests - requests_before;
   const int lost = requests - (receiver.received - received_before);
-  printf("      %d requests after the late response, %d without a usable response\n", requests, lost);
-  expect("requests keep being sent", requests >= 20);
+  EXPECT_GE(requests, 20) << "requests stopped being sent";
   // The late one itself, plus at most one still in flight when the run ends
-  expect("only the late request is lost", lost <= 2);
+  EXPECT_LE(lost, 2) << "of " << requests << " requests after the late response";
 }
 
 // A packet that turns up while nothing is being requested must not be taken as the answer to the next request,
 // even when it is of the right type.
-static void test_stale_response_while_idle() {
-  now_ms = 0;
-  SimulatedUnit unit;
-  ITPSystemState state;
-  CountingReceiver receiver;
-  state.register_receiver(&receiver);
-  Heatpump heatpump(&unit, &state);
-
-  run(unit, heatpump, 20000);
+TEST_F(HeatpumpRequests, IgnoresStaleResponseWhileIdle) {
+  run_for(20000);
   // Wait for the gap between updates
   while (!unit.pending.empty() || !unit.rx.empty())
-    run(unit, heatpump, 10);
-  run(unit, heatpump, 500);
+    run_for(10);
+  run_for(500);
 
   // Run state is the first request of each update
-  unit.push(response_for(static_cast<uint8_t>(PacketType::GET_REQUEST), static_cast<uint8_t>(GetCommand::RUN_STATE),
-                         0xEE));
+  unit.push(
+      response_for(static_cast<uint8_t>(PacketType::GET_REQUEST), static_cast<uint8_t>(GetCommand::RUN_STATE), 0xEE));
   const int received_before = receiver.received;
-  run(unit, heatpump, 20000);
+  run_for(20000);
 
-  expect("updates continue after the stale packet", receiver.received > received_before);
-  expect("the stale packet is not used", !receiver.saw_stale_run_state);
+  EXPECT_GT(receiver.received, received_before) << "updates stopped after the stale packet";
+  EXPECT_FALSE(receiver.saw_stale_run_state) << "the stale packet was used";
 }
 
 // A unit that stops answering must be noticed, reported as disconnected, and sent the connect handshake again.
-static void test_reconnect_after_silence() {
-  now_ms = 0;
-  SimulatedUnit unit;
-  ITPSystemState state;
-  CountingReceiver receiver;
-  state.register_receiver(&receiver);
-  Heatpump heatpump(&unit, &state);
-
-  run(unit, heatpump, 20000);
-  expect("connected after start", state.is_connected());
-  expect("one connect request at start", unit.connect_requests == 1);
+TEST_F(HeatpumpRequests, ReconnectsAfterSilence) {
+  run_for(20000);
+  ASSERT_TRUE(state.is_connected());
+  EXPECT_EQ(unit.connect_requests, 1);
 
   // The unit loses power: nothing is answered
   unit.silent = true;
   const uint32_t silent_from = now_ms;
   while (state.is_connected() && now_ms - silent_from < 300000)
-    run(unit, heatpump, 10);
-  printf("      reported disconnected after %u s of silence\n", (unsigned) ((now_ms - silent_from) / 1000));
-  expect("a silent unit is reported as disconnected", !state.is_connected());
-  expect("not before MAX_CONSECUTIVE_TIMEOUTS requests have timed out",
-         now_ms - silent_from >= MAX_CONSECUTIVE_TIMEOUTS * 1000u);
+    run_for(10);
+  EXPECT_FALSE(state.is_connected()) << "a silent unit was not reported as disconnected";
+  EXPECT_GE(now_ms - silent_from, MAX_CONSECUTIVE_TIMEOUTS * 1000u)
+      << "disconnected before MAX_CONSECUTIVE_TIMEOUTS requests had timed out";
 
-  run(unit, heatpump, 30000);
-  expect("connect requests are retried while it is silent", unit.connect_requests > 2);
-  expect("still disconnected while it is silent", !state.is_connected());
+  run_for(30000);
+  EXPECT_GT(unit.connect_requests, 2) << "connect requests were not retried while it was silent";
+  EXPECT_FALSE(state.is_connected());
 
   // Power returns: like a real unit after a restart, it answers nothing until it gets a connect request
   unit.silent = false;
   unit.needs_connect = true;
   const int received_before = receiver.received;
-  run(unit, heatpump, 30000);
-  expect("reconnected once the unit answers again", state.is_connected());
-  expect("updates resume after reconnecting", receiver.received > received_before);
+  run_for(30000);
+  EXPECT_TRUE(state.is_connected()) << "did not reconnect once the unit answered again";
+  EXPECT_GT(receiver.received, received_before) << "updates did not resume after reconnecting";
 }
 
 // A unit that never answers one kind of request (zones, on most equipment) must not be taken for a dead one.
-static void test_unanswered_request_type_stays_connected() {
-  now_ms = 0;
-  SimulatedUnit unit;
-  ITPSystemState state;
-  Heatpump heatpump(&unit, &state);
+TEST_F(HeatpumpRequests, UnansweredRequestTypeStaysConnected) {
   heatpump.enable_zones(true);
   unit.ignore_zone_requests = true;
 
-  run(unit, heatpump, 600000);
-  expect("zone requests went unanswered", unit.ignored > MAX_CONSECUTIVE_TIMEOUTS);
-  expect("still connected with one request type never answered", state.is_connected());
-  expect("no reconnect attempts", unit.connect_requests == 1);
+  run_for(600000);
+  EXPECT_GT(unit.ignored, MAX_CONSECUTIVE_TIMEOUTS) << "zone requests should have gone unanswered";
+  EXPECT_TRUE(state.is_connected());
+  EXPECT_EQ(unit.connect_requests, 1) << "it tried to reconnect";
 }
 
-int main() {
-  test_is_response_to();
-  test_late_response();
-  test_stale_response_while_idle();
-  test_reconnect_after_silence();
-  test_unanswered_request_type_stays_connected();
-
-  if (failures) {
-    printf("%d check(s) failed\n", failures);
-    return 1;
-  }
-  printf("all checks passed\n");
-  return 0;
-}
+}  // namespace

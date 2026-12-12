@@ -37,7 +37,21 @@ esphome:
 ```
 
 ## Tests
-`test/` holds host tests that build the library with your machine's compiler (C++20) and need no hardware:
+`test/` holds host tests: they build the library with your machine's compiler and run it against simulated devices, so they need no hardware. They use [GoogleTest](https://github.com/google/googletest), the framework ESPHome uses for its own C++ tests.
 ```sh
-test/run.sh
+test/run.sh                   # build and run everything
+test/run.sh -R MhkFahrenheit  # only the tests whose name matches
 ```
+You need CMake 3.20 or newer and a C++20 compiler; GoogleTest is downloaded on the first run, and the build goes in `build/`. None of this is needed to use or change the library: a device build only compiles `src/`.
+
+To add tests, add `TEST(...)` cases to a `test/test_*.cpp` file or create a new one; every file with that name pattern is picked up. `test/host.h` has the clock the tests control (`itp_test::now_ms`).
+
+## Formatting
+The code is formatted with clang-format 23.1.5 using the `.clang-format` in this repo. Other versions format a few things differently, so use this one (the script fetches it with pipx or uv):
+```sh
+test/format.sh          # format src/ and test/
+test/format.sh --check  # only report what would change
+```
+
+## CI
+Pull requests to `v2` and pushes to it run `test/run.sh` with gcc and clang, and `test/format.sh --check` (`.github/workflows/ci.yml`). The results are shown on the pull request; they are information for the reviewer and don't block a merge.

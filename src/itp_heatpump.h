@@ -24,7 +24,7 @@ class Heatpump;
 
 class ClimateCommand {
  public:
-  ClimateCommand(){};
+  ClimateCommand() {};
   Task send(Heatpump &target);
 
   ClimateCommand &fan_speed(SettingsSetRequestPacket::FanByte fan_speed) {
