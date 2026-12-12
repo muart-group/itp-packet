@@ -108,8 +108,9 @@ class RawPacket {
   static const int PLINDEX_COMMAND = 0;
 
   uint8_t packet_bytes_[PACKET_MAX_SIZE]{};
-  uint8_t length_;
-  uint8_t checksum_index_;
+  // Zero until a constructor sets them: a default-constructed packet is empty, not undefined
+  uint8_t length_{0};
+  uint8_t checksum_index_{0};
 
   uint8_t calculate_checksum_() const;
   RawPacket &update_checksum_();
