@@ -29,6 +29,32 @@ jobs:
         env:
           CXX: ${{ matrix.cxx }}
 
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install gcovr
+        run: pipx install gcovr
+      - name: Run test/coverage.sh
+        run: test/coverage.sh
+      - name: Show the table on the run's summary page
+        run: |
+          {
+            echo '### Test coverage of `src/`'
+            echo '```'
+            cat build/coverage/coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Feeds the badge in the README. Informational: a failed upload (or no token yet) does not fail the run.
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: build/coverage/coverage.xml
+          disable_search: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
   format:
     name: clang-format
     runs-on: ubuntu-latest
