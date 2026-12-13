@@ -52,6 +52,7 @@ jobs:
         with:
           files: build/coverage/coverage.xml
           disable_search: true
+          plugins: noop # the report is already built; don't let the uploader run gcov again
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
