@@ -193,6 +193,18 @@ RawPacket Thermostat::keep_adapter_setpoint(RawPacket &raw_pkt) {
   SettingsSetRequestPacket settings_pkt = SettingsSetRequestPacket(std::move(raw_pkt));
   if (settings_pkt.get_flags() & 0x04) {  // target temperature is set
     const float requested = settings_pkt.get_target_temp();
+    if (setpoint_upload_pending_) {
+      setpoint_upload_pending_ = false;
+      if (itp_millis() - setpoint_upload_millis_ < SETPOINT_UPLOAD_REQUEST_MS) {
+        // This request carries what the MHK just uploaded. If the adapter's setpoint has changed since, that is the
+        // heat pump reporting the setpoint this request is about to replace.
+        if (requested == mhk_state_.heat_setpoint) {
+          heat_setpoint_ = requested;
+        } else if (requested == mhk_state_.cool_setpoint) {
+          cooldry_setpoint_ = requested;
+        }
+      }
+    }
     const float resolved = mhk_resolve_target_temp(requested, mhk_state_, heat_setpoint_, cooldry_setpoint_);
     if (resolved != requested) {
       ITP_LOGD(THERMOSTAT_TAG, "MHK has not adopted the new setpoint yet, sending %f instead of %f", resolved,
@@ -212,6 +224,10 @@ void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   }
   if (packet.get_flags() & 0x04) {
     auto_mode_ = packet.get_auto_mode();
+  }
+  if (packet.get_flags() & (0x08 | 0x10)) {
+    setpoint_upload_pending_ = true;
+    setpoint_upload_millis_ = itp_millis();
   }
   if (packet.get_flags() & 0x08) {
     heat_setpoint_ =

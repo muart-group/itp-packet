@@ -108,6 +108,12 @@ class Thermostat : public ITPPacketReader {
 
   // Setpoints the MHK last uploaded, i.e. what it will keep sending until it adopts a state download
   MHKState mhk_state_;
+
+  // The MHK uploads a setpoint changed at the wall, then sends the settings request for it 1 to 2.5 s later. The heat
+  // pump may report its old setpoint in between, which must not make that request look out of date.
+  static constexpr uint32_t SETPOINT_UPLOAD_REQUEST_MS = 5000;
+  bool setpoint_upload_pending_ = false;  // Setpoints were uploaded, and no settings request has followed yet
+  uint32_t setpoint_upload_millis_ = 0;   // ...at this itp_millis()
 };
 
 }  // namespace itp_packet
