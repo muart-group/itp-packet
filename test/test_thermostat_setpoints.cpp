@@ -133,3 +133,11 @@ TEST_F(ThermostatSetpoints, AnUploadWithNoRequestIsNotTrustedForLong) {
   run(10000);
   EXPECT_FLOAT_EQ(request(21.0f), 18.0f);
 }
+
+TEST_F(ThermostatSetpoints, ARequestForSomethingElseAfterAnUploadIsSentAsItIs) {
+  upload(21.0f, 25.0f);
+  run(1000);
+  EXPECT_FLOAT_EQ(request(22.0f), 22.0f);
+  EXPECT_FLOAT_EQ(thermostat.get_heat_setpoint(), 21.0f);
+  EXPECT_FLOAT_EQ(thermostat.get_cooldry_setpoint(), 25.0f);
+}
