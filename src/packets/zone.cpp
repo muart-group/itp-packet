@@ -3,7 +3,7 @@
 namespace itp_packet {
 
 ZoneSetRequestPacket &ZoneSetRequestPacket::set_zone_active(uint8_t zone, bool active) {
-  pkt_.set_payload_byte(PLINDEX_ZONE_MASK, 1 << zone);
+  pkt_.set_payload_byte(PLINDEX_ZONE_MASK, pkt_.get_payload_byte(PLINDEX_ZONE_MASK) | (1 << zone));
   pkt_.set_payload_byte(PLINDEX_ZONE_OFFSET + zone, active ? 1 : 0);
   return *this;
 }

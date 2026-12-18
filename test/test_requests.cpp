@@ -216,3 +216,29 @@ TEST(SetRunStateRequest, FilterResetWritesItsByte) {
   EXPECT_TRUE(request.get_filter_reset());
   EXPECT_TRUE(request.is_checksum_valid());
 }
+
+// No capture or docs page covers this packet. What is checked is that the request names every zone it was given, in
+// the layout its own to_string() reads: a bit per zone in byte 1, and a byte per zone from byte 3.
+TEST(Requests, ZoneRequestKeepsEveryZoneItWasGiven) {
+  ZoneSetRequestPacket request;
+  request.set_zone_active(0, true).set_zone_active(2, false).set_zone_active(3, true);
+
+  std::vector<uint8_t> expected(16, 0x00);
+  expected[0] = 0x15;
+  expected[1] = 0b1101;
+  expected[3] = 1;
+  expected[6] = 1;
+  EXPECT_EQ(payload_of(request.raw_packet()), expected);
+  EXPECT_TRUE(request.raw_packet().is_checksum_valid());
+}
+
+TEST(Requests, ZoneRequestForOneZoneNamesOnlyThatZone) {
+  ZoneSetRequestPacket request;
+  request.set_zone_active(1, true);
+
+  std::vector<uint8_t> expected(16, 0x00);
+  expected[0] = 0x15;
+  expected[1] = 0b0010;
+  expected[4] = 1;
+  EXPECT_EQ(payload_of(request.raw_packet()), expected);
+}
