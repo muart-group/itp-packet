@@ -5,7 +5,7 @@
 #include "itp_systemstate.h"
 #include <coroutine>
 #include <expected>
-#include <queue>
+#include <deque>
 #include <optional>
 #include <memory>
 #include <variant>
@@ -93,8 +93,10 @@ class Heatpump : public ITPPacketReader {
  private:
   ITPByteProvider &byte_provider_;  // UART for Heatpump
   ITPSystemState &sys_state_;       // System cache / notifier
+  friend class Thermostat;
+  const ITPPacketReader *thermostat_ = nullptr;  // Non-owning; registered for the thermostat's lifetime
 
-  std::queue<std::unique_ptr<RequestContext>> request_queue_;
+  std::deque<std::unique_ptr<RequestContext>> request_queue_;
   Task hp_task_;  // Currently running task (for connecting and getting updates)
   std::unique_ptr<RequestContext> current_request_ctx_ = nullptr;  // Currently in-flight request to heatpump
   uint32_t update_completed_millis_ = 0;
@@ -105,13 +107,25 @@ class Heatpump : public ITPPacketReader {
 
   bool zones_enabled_ = false;
 
-  // Interval at which the Heatpump class will generate it own update queries to the heatpump (if the case isn't
-  // newer)
   uint32_t update_interval_ms_ = 6000;
+
+  enum Poll : uint8_t { RUN = 1, SETTINGS = 2, STATUS = 4, TEMP = 8, ERRORS = 16, ZONES = 32 };
+  uint8_t pending_polls_ = 0;   // Remaining periodic reads
+  uint8_t readbacks_ = 0;       // Writes not yet covered by a read
+  uint8_t readback_batch_ = 0;  // Snapshot to drain before repeating a type
+  bool periodic_update_ = false;
+  bool readback_last_ = false;
+  std::optional<uint32_t> poll_wait_since_;
+  std::optional<size_t> requests_ahead_;  // Existing FIFO entries ahead of a reserved poll slot
 
   void write_raw_packet_(const RawPacket &packet_to_send) const;  // Write out packet to heatpump UART
 
-  Task do_update_queries();  // Creates and enqueues Awaiters, and then processes the results
+  void schedule_updates_();
+  void invalidate_after_write_(const RawPacket &request);
+  bool poll_readback_();
+  bool poll_next_(uint8_t due);
+  template<class Response> bool poll_if_due_(uint8_t poll, uint32_t max_age_ms, GetRequestPacket &(*request)());
+  template<class Response> Task poll_(GetRequestPacket &request);
   Task do_connect();
 
   // Tasks for currently-in-flight-commands (held so that the coroutine frame lives)
