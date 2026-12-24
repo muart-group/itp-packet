@@ -216,3 +216,17 @@ TEST(SetRunStateRequest, FilterResetWritesItsByte) {
   EXPECT_TRUE(request.get_filter_reset());
   EXPECT_TRUE(request.is_checksum_valid());
 }
+
+// No capture or docs page covers this packet. What is checked is the layout its own to_string() reads: a bit for the
+// zone in byte 1, and a byte per zone from byte 3. A request names one zone, as the stock wall controller does.
+TEST(Requests, ZoneRequestForOneZoneNamesOnlyThatZone) {
+  ZoneSetRequestPacket request;
+  request.set_zone_active(1, true);
+
+  std::vector<uint8_t> expected(16, 0x00);
+  expected[0] = 0x15;
+  expected[1] = 0b0010;
+  expected[4] = 1;
+  EXPECT_EQ(payload_of(request.raw_packet()), expected);
+  EXPECT_TRUE(request.raw_packet().is_checksum_valid());
+}
