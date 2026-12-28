@@ -101,7 +101,7 @@ void Heatpump::loop() {
 void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) {
   // If a set has been enqueued, reset its associated response (whoever set it will expect)
   // the next get to have an updated value
-  if (req->request.get_packet_type() == static_cast<uint8_t>(PacketType::SET_RESPONSE)) {
+  if (req->request.get_packet_type() == static_cast<uint8_t>(PacketType::SET_REQUEST)) {
     switch (static_cast<SetCommand>(req->request.raw_packet().get_command())) {
       case SetCommand::REMOTE_TEMPERATURE:
         sys_state_.reset_heatpump_cache<CurrentTempGetResponsePacket>();
