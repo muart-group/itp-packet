@@ -85,6 +85,7 @@ class Thermostat : public ITPPacketReader {
 
   Task handle_thermostat_request(RawPacket &raw_request_packet);
 
+  void write_response_(Packet packet);
   Task send_immediately(Packet packet);
 
   RawPacket adjust_mhk_temperature(RawPacket &raw_pkt);
