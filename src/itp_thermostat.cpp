@@ -347,4 +347,28 @@ ThermostatStateDownloadResponsePacket Thermostat::get_state_download_response() 
   return response;
 }
 
+// For well-known get requests, compare the request to our compact versions and if they
+// match, replace the request with the compact version
+void Thermostat::compact_request_(RawPacket &request) {
+  if (request.get_packet_type() == static_cast<uint8_t>(PacketType::GET_REQUEST)) {
+    const uint8_t command = request.get_command();
+    switch (static_cast<GetCommand>(command)) {
+      case GetCommand::SETTINGS:
+      case GetCommand::CURRENT_TEMP:
+      case GetCommand::ERROR_INFO:
+      case GetCommand::STATUS:
+      case GetCommand::RUN_STATE:
+      case GetCommand::ZONE_STATE:
+        if (request == RawPacket(PacketType::GET_REQUEST, 16).set_payload_byte(0, command)) {
+          // Use the same one-byte payload as our polls, saving 15 bytes (~69 ms at 2400 baud, 8E1).
+          request = RawPacket(PacketType::GET_REQUEST, 1);
+          request.set_payload_byte(0, command);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+}
+
 }  // namespace itp_packet

@@ -23,6 +23,7 @@ class Thermostat : public ITPPacketReader {
   void mhk_fahrenheit_correction(bool do_mhk_f_correction) { mhk_fahrenheit_correction_ = do_mhk_f_correction; };
   bool mhk_fahrenheit_correction_is_on() const { return mhk_fahrenheit_correction_; }
   void enchanced_mhk(bool enable_enhanced_mhk) { enhanced_mhk_ = enable_enhanced_mhk; };
+  void compact_requests(bool enable_compact_requests) { compact_requests_ = enable_compact_requests; };
   void set_timestruct_source(std::function<tm()> source_function) { get_timestruct_ = source_function; };
 
   void set_cooldry_setpoint(float degC) { cooldry_setpoint_ = degC; }
@@ -48,6 +49,10 @@ class Thermostat : public ITPPacketReader {
     sys_state_.cache_thermostat_packet(typed_request);
     ITP_LOGD(THERMOSTAT_TAG, "Receiving from thermostat %s", typed_request.to_string().c_str());
     std::unique_ptr<RequestContext> req = std::make_unique<RequestContext>(typed_request);
+
+    if (compact_requests_) {
+      compact_request_(req->request.raw_packet());
+    }
 
     std::optional<ResponseType> response_pkt =
         co_await RequestAwaiter<ResponseType, Heatpump>(std::move(req), connected_heatpump_);
@@ -86,6 +91,8 @@ class Thermostat : public ITPPacketReader {
 
   void write_raw_packet_(const RawPacket &packet_to_send) const;
 
+  static void compact_request_(RawPacket &request);
+
   RawPacket keep_adapter_setpoint(RawPacket &raw_pkt);
 
   void handle_state_upload(RawPacket &raw_pkt);
@@ -94,6 +101,7 @@ class Thermostat : public ITPPacketReader {
   bool intercept_remote_temp_ = false;
   bool mhk_fahrenheit_correction_ = false;
   bool enhanced_mhk_ = false;
+  bool compact_requests_ = true;
   // Empty until the application has a valid time (see set_timestruct_source). An MHK2 adopts any time it is sent,
   // so without a source the state download normally carries no time and the MHK keeps its own clock.
   std::function<tm()> get_timestruct_;
