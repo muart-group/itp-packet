@@ -72,6 +72,12 @@ class ITPSystemState {
     return std::nullopt;
   }
 
+  // Invalidates the cache for the given packet type
+  template<class PType> void reset_heatpump_cache() {
+    auto &latest_packet = std::get<TimestampedValue<PType>>(heatpump_packet_cache_);
+    latest_packet.value.reset();
+  }
+
   // Caches the packet and sends to receivers *IF* it's one of the defined cached packet types above (otherwise ignores)
   template<class PType> void cache_thermostat_packet(const PType &incoming_packet, bool always_notify = false) {
     if constexpr (is_in_tuple_v<TimestampedValue<PType>, ThermostatPacketCache>) {

@@ -98,7 +98,36 @@ void Heatpump::loop() {
   }
 }
 
-void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) { request_queue_.push(std::move(req)); }
+void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) {
+  // If a set has been enqueued, reset its associated response (whoever set it will expect)
+  // the next get to have an updated value
+  if (req->request.get_packet_type() == static_cast<uint8_t>(PacketType::SET_RESPONSE)) {
+    switch (static_cast<SetCommand>(req->request.raw_packet().get_command())) {
+      case SetCommand::REMOTE_TEMPERATURE:
+        sys_state_.reset_heatpump_cache<CurrentTempGetResponsePacket>();
+        break;
+      case SetCommand::RUN_STATE:
+        sys_state_.reset_heatpump_cache<RunStateGetResponsePacket>();
+        break;
+      case SetCommand::SETTINGS:
+        sys_state_.reset_heatpump_cache<SettingsGetResponsePacket>();
+        break;
+      case SetCommand::ZONE_STATE:
+        sys_state_.reset_heatpump_cache<ZoneGetResponsePacket>();
+        break;
+      case SetCommand::THERMOSTAT_HELLO:
+      case SetCommand::THERMOSTAT_SENSOR_STATUS:
+      case SetCommand::THERMOSTAT_SET_AA:
+      case SetCommand::THERMOSTAT_STATE_UPLOAD:
+        // This one should *maybe* reset ThermostatStateDownloadResponsePacket but not validated
+      default:
+        // Nothing to be done here as these don't (as far as we know) affect any Get packets
+        break;
+    }
+  }
+
+  request_queue_.push(std::move(req));
+}
 
 Task Heatpump::do_connect() {
   // Send connect packet

@@ -37,8 +37,13 @@ class Thermostat : public ITPPacketReader {
     template<class T> void operator()(T &) const {}
   };
 
+  /**
+   * @param response_to_thermostat If true, will forward the response from this packet to the thermostat. Set
+   * to false for packets we've pre-responded to (i.e. most Set* packets).
+   */
   template<class RequestType, class ResponseType, class ResponseModifier = NoOpResponseModifier>
-  Task send_to_heatpump(RawPacket &raw_request_packet, ResponseModifier response_modifier = ResponseModifier{}) {
+  Task send_to_heatpump(RawPacket &raw_request_packet, ResponseModifier response_modifier = ResponseModifier{},
+                        bool response_to_thermostat = true) {
     RequestType typed_request(std::move(raw_request_packet));
     sys_state_.cache_thermostat_packet(typed_request);
     ITP_LOGD(THERMOSTAT_TAG, "Receiving from thermostat %s", typed_request.to_string().c_str());
@@ -51,15 +56,17 @@ class Thermostat : public ITPPacketReader {
       sys_state_.cache_heatpump_packet(
           *response_pkt);  // Send to SystemState to be cached/forwarded (if it's of the appropriate type)
 
-      response_modifier(*response_pkt);  // Default does nothing, but can modify response
+      if (response_to_thermostat) {
+        response_modifier(*response_pkt);  // Default does nothing, but can modify response
 
-      // If temperature correction is on, adjust temperatures
-      if (mhk_fahrenheit_correction_) {
-        response_pkt = ResponseType(adjust_mhk_temperature(response_pkt->raw_packet()));
+        // If temperature correction is on, adjust temperatures
+        if (mhk_fahrenheit_correction_) {
+          response_pkt = ResponseType(adjust_mhk_temperature(response_pkt->raw_packet()));
+        }
+
+        ITP_LOGD(THERMOSTAT_TAG, "Sending to thermostat %s", response_pkt.value().to_string().c_str());
+        write_raw_packet_(response_pkt.value().raw_packet());  // Send to thermostat ASAP
       }
-
-      ITP_LOGD(THERMOSTAT_TAG, "Sending to thermostat %s", response_pkt.value().to_string().c_str());
-      write_raw_packet_(response_pkt.value().raw_packet());  // Send to thermostat ASAP
 
     } else {
       ITP_LOGW(THERMOSTAT_TAG, "No response to thermostat packet");
