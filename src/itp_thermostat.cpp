@@ -110,7 +110,7 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
             raw_request_packet = keep_adapter_setpoint(raw_request_packet);
           }
           // Send to cache for ThermostatCommandReceivedSensor
-          sys_state_.cache_thermostat_packet(SettingsSetRequestPacket(std::move(raw_request_packet)), true);
+          sys_state_.cache_thermostat_packet(SettingsSetRequestPacket(RawPacket(raw_request_packet)), true);
           write_response_(SetResponsePacket());
           return send_to_heatpump<SettingsSetRequestPacket, SetResponsePacket>(raw_request_packet, {}, false);
         case SetCommand::THERMOSTAT_SENSOR_STATUS:

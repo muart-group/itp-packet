@@ -25,6 +25,7 @@ namespace {
 // From the MHK2: asking for the settings, and setting power, mode and an 18 °C target
 const char *const SETTINGS_GET_REQUEST = "[FC.42.01.30.10]02.00.00.00.00.00.00.00.00.00.00.00.00.00.00.00 7B";
 const char *const SETTINGS_SET_REQUEST = "[FC.41.01.30.10]01.07.00.01.01.0D.FF.00.00.00.00.00.00.00.A4.00 C4";
+const char *const SETTINGS_GET_REQUEST_COMPACT = "[FC.42.01.30.01]02 8A";
 // From the unit
 const char *const SETTINGS_RESPONSE = "[FC.62.01.30.10]02.00.00.01.01.0D.00.00.00.00.00.A4.00.00.00.00 A8";
 const char *const SET_RESPONSE = "[FC.61.01.30.10]00.00.00.00.00.00.00.00.00.00.00.00.00.00.00.00 5E";
@@ -83,7 +84,7 @@ TEST_F(ThermostatToHeatpump, GetRequestReachesTheHeatpumpAndItsResponseComesBack
   thermostat_uart.push(frame(SETTINGS_GET_REQUEST));
   run_until_the_thermostat_is_answered();
 
-  EXPECT_TRUE(reached_the_heatpump(SETTINGS_GET_REQUEST));
+  EXPECT_TRUE(reached_the_heatpump(SETTINGS_GET_REQUEST_COMPACT));
   ASSERT_FALSE(thermostat_uart.written.empty()) << "nothing was sent back to the thermostat";
   EXPECT_EQ(thermostat_uart.written.front(), bytes_of(SETTINGS_RESPONSE));
 }

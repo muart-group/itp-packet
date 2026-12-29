@@ -73,8 +73,12 @@ class Thermostat : public ITPPacketReader {
         write_raw_packet_(response_pkt.value().raw_packet());  // Send to thermostat ASAP
       }
 
-    } else {
+    } else if (response_to_thermostat) {
       ITP_LOGW(THERMOSTAT_TAG, "No response to thermostat packet");
+    } else {
+      // The thermostat has already received a response to this.
+      ITP_LOGW(THERMOSTAT_TAG, "Heat pump did not answer %s, but response already sent to thermostat",
+               typed_request.to_string().c_str());
     }
   }
 
