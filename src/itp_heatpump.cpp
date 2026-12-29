@@ -93,16 +93,20 @@ void Heatpump::loop() {
       ITP_LOGW(HEATPUMP_TAG, "Discarded %u stale byte(s) from heat pump before sending request.", (unsigned) discarded);
     }
 
+    // Invalidate here rather than in enqueue_request: a poll that was already ahead of a set in the queue would
+    // put the old value back. Only one request is in flight at a time, so nothing can do that from here on.
+    invalidate_cached_response_for_(current_request_ctx_->request.raw_packet());
+
     write_raw_packet_(current_request_ctx_->request.raw_packet());
     packet_sent_millis_ = itp_millis();
   }
 }
 
-void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) {
+void Heatpump::invalidate_cached_response_for_(const RawPacket &request) {
   // If a set has been enqueued, reset its associated response (whoever set it will expect)
   // the next get to have an updated value
-  if (req->request.get_packet_type() == static_cast<uint8_t>(PacketType::SET_REQUEST)) {
-    switch (static_cast<SetCommand>(req->request.raw_packet().get_command())) {
+  if (request.get_packet_type() == static_cast<uint8_t>(PacketType::SET_REQUEST)) {
+    switch (static_cast<SetCommand>(request.get_command())) {
       case SetCommand::REMOTE_TEMPERATURE:
         sys_state_.reset_heatpump_cache<CurrentTempGetResponsePacket>();
         break;
@@ -125,7 +129,9 @@ void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) {
         break;
     }
   }
+}
 
+void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) {
   request_queue_.push(std::move(req));
 }
 
