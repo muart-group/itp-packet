@@ -76,9 +76,6 @@ class Heatpump : public ITPPacketReader {
   // Enqueues a request to be sent to the heatpump
   void enqueue_request(std::unique_ptr<RequestContext> req);
 
-  // Invalidates the cache for the response associated with this request
-  void invalidate_cached_response_for_(const RawPacket &request);
-
   void enable_zones(bool enable = true) { zones_enabled_ = enable; };
 
   // Wait this long between completion of an update and the start of the next update
@@ -133,6 +130,9 @@ class Heatpump : public ITPPacketReader {
       ITP_LOGW(HEATPUMP_TAG, "No response to enqueued heatpump packet!");
     }
   };
+
+  // Invalidates the cache for the response associated with this request
+  void invalidate_cached_response_for_(const RawPacket &request);
 
   // Not all equipment seems to support runstate, track how many missed runstate responses so we can stop asking if it's
   // unsupported.

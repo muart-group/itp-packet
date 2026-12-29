@@ -89,6 +89,16 @@ TEST_F(ThermostatToHeatpump, GetRequestReachesTheHeatpumpAndItsResponseComesBack
   EXPECT_EQ(thermostat_uart.written.front(), bytes_of(SETTINGS_RESPONSE));
 }
 
+TEST_F(ThermostatToHeatpump, GetRequestIsForwardedUnchangedWhenNotCompacting) {
+  thermostat.compact_requests(false);
+  thermostat_uart.push(frame(SETTINGS_GET_REQUEST));
+  run_until_the_thermostat_is_answered();
+
+  EXPECT_TRUE(reached_the_heatpump(SETTINGS_GET_REQUEST));
+  ASSERT_FALSE(thermostat_uart.written.empty()) << "nothing was sent back to the thermostat";
+  EXPECT_EQ(thermostat_uart.written.front(), bytes_of(SETTINGS_RESPONSE));
+}
+
 TEST_F(ThermostatToHeatpump, SetRequestReachesTheHeatpumpAndItsResponseComesBack) {
   thermostat_uart.push(frame(SETTINGS_SET_REQUEST));
   run_until_the_thermostat_is_answered();

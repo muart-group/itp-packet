@@ -103,8 +103,8 @@ void Heatpump::loop() {
 }
 
 void Heatpump::invalidate_cached_response_for_(const RawPacket &request) {
-  // If a set has been enqueued, reset its associated response (whoever set it will expect)
-  // the next get to have an updated value
+  // Reset the associated response (that whoever set it will expect)
+  // and let the next get update the value
   if (request.get_packet_type() == static_cast<uint8_t>(PacketType::SET_REQUEST)) {
     switch (static_cast<SetCommand>(request.get_command())) {
       case SetCommand::REMOTE_TEMPERATURE:
