@@ -12,11 +12,13 @@ namespace itp_packet {
 template<class T> struct TimestampedValue {
   std::optional<T> value{std::nullopt};
   uint32_t updated_at{0};  // Millis when the value was last checked
+  bool stale{false}; // Set to invalidate cache (e.g. when sending a SetRequest)
 
   // Updates the stored value (sets updated_at to now), and returns true if the value changed
   bool set(T new_value) {
     updated_at = itp_millis();
-    if (!value || value != new_value) {
+    const bool was_stale = std::exchange(stale, false);
+    if (was_stale || !value || value != new_value) {
       value = std::move(new_value);
       return true;
     }
@@ -65,9 +67,9 @@ class ITPSystemState {
   }
 
   // Checks received packets and returns the latest packet of the appripriate type if it's fresh enough
-  template<class PType> std::optional<PType> check_heatpump_cache(uint32_t max_age_ms = 3000) const {
+  template<class PType> std::optional<PType> check_heatpump_cache(uint32_t max_age_ms = 3000, bool use_stale = false) const {
     auto &latest_packet = std::get<TimestampedValue<PType>>(heatpump_packet_cache_);
-    if (itp_millis() - latest_packet.updated_at <= max_age_ms)
+    if ((!latest_packet.stale || use_stale) && itp_millis() - latest_packet.updated_at <= max_age_ms)
       return latest_packet.value;
     return std::nullopt;
   }
@@ -75,7 +77,7 @@ class ITPSystemState {
   // Invalidates the cache for the given packet type
   template<class PType> void reset_heatpump_cache() {
     auto &latest_packet = std::get<TimestampedValue<PType>>(heatpump_packet_cache_);
-    latest_packet.value.reset();
+    latest_packet.stale = true;
   }
 
   // Caches the packet and sends to receivers *IF* it's one of the defined cached packet types above (otherwise ignores)
@@ -109,7 +111,7 @@ class ITPSystemState {
 
   // Returns true if heatpump's last reported mode was HEAT
   bool is_heatpump_on_heat() {
-    std::optional<SettingsGetResponsePacket> last_settings = check_heatpump_cache<SettingsGetResponsePacket>(30000U);
+    std::optional<SettingsGetResponsePacket> last_settings = check_heatpump_cache<SettingsGetResponsePacket>(60000U, true);
     if (last_settings) {
       return last_settings->get_mode() == itp_packet::SettingsSetRequestPacket::ModeByte::MODE_BYTE_HEAT;
     }
@@ -118,7 +120,7 @@ class ITPSystemState {
 
   // Returns true if heatpump's last reported mode was COOL
   bool is_heatpump_on_cool() {
-    std::optional<SettingsGetResponsePacket> last_settings = check_heatpump_cache<SettingsGetResponsePacket>(30000U);
+    std::optional<SettingsGetResponsePacket> last_settings = check_heatpump_cache<SettingsGetResponsePacket>(60000U, true);
     if (last_settings) {
       return last_settings->get_mode() == itp_packet::SettingsSetRequestPacket::ModeByte::MODE_BYTE_COOL;
     }
