@@ -213,6 +213,15 @@ TEST_F(SystemState, HeatOrCoolOutlivesAFewMissedUpdates) {
   EXPECT_FALSE(state.is_heatpump_on_heat());
 }
 
+// A set makes the settings too old to answer the thermostat with, but the mode is still the best guess there is
+TEST_F(SystemState, LastReportedModeSurvivesInvalidation) {
+  state.cache_heatpump_packet(read_as<SettingsGetResponsePacket>(SETTINGS_COOL));
+  state.reset_heatpump_cache<SettingsGetResponsePacket>();
+
+  EXPECT_FALSE(state.check_heatpump_cache<SettingsGetResponsePacket>());
+  EXPECT_TRUE(state.is_heatpump_on_cool());
+}
+
 TEST_F(SystemState, RemembersWhetherTheHeatpumpIsConnected) {
   EXPECT_FALSE(state.is_connected());
   state.set_connected(true);

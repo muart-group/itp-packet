@@ -3,7 +3,9 @@
         {
             "name": "Linux",
             "includePath": [
-                "/workspaces/itp-packet/src/**"
+                "/workspaces/itp-packet/src/**",
+                // Downloaded when the tests are configured (test/run.sh)
+                "/workspaces/itp-packet/build/test/_deps/googletest-src/googletest/include"
             ],
             "cStandard": "c23",
             "cppStandard": "c++20",

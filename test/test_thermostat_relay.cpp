@@ -4,6 +4,7 @@
 //
 // The frames are captures from an MSZ-FS indoor unit with an MHK2 thermostat.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -106,4 +107,104 @@ TEST_F(ThermostatToHeatpump, SetRequestReachesTheHeatpumpAndItsResponseComesBack
   EXPECT_TRUE(reached_the_heatpump(SETTINGS_SET_REQUEST));
   ASSERT_FALSE(thermostat_uart.written.empty()) << "nothing was sent back to the thermostat";
   EXPECT_EQ(thermostat_uart.written.front(), bytes_of(SET_RESPONSE));
+}
+
+// A unit that remembers its target temperature, so a stale answer can be told from a fresh one
+struct UnitWithSettings : FakeUart {
+  float target = 18;
+  bool ignore_sets = false;
+
+  void write_array(const uint8_t *data, size_t len) override {
+    FakeUart::write_array(data, len);
+    RawPacket request(data, len);
+    const uint8_t type = request.get_packet_type();
+    if (type == static_cast<uint8_t>(PacketType::SET_REQUEST)) {
+      if (ignore_sets)
+        return;
+      target = SettingsSetRequestPacket(std::move(request)).get_target_temp();
+      push(frame(SET_RESPONSE));
+    } else if (type == static_cast<uint8_t>(PacketType::GET_REQUEST) &&
+               request.get_command() == static_cast<uint8_t>(GetCommand::SETTINGS)) {
+      SettingsGetResponsePacket response(frame(SETTINGS_RESPONSE));
+      response.set_target_temperature(target);
+      push(response.raw_packet());
+    } else {
+      RawPacket response(static_cast<PacketType>(type + 0x20), 16);
+      response.set_payload_byte(0, request.get_command());
+      push(response);
+    }
+  }
+};
+
+class SettingsAfterASet : public itp_test::ClockTest {
+ protected:
+  UnitWithSettings heatpump_uart;
+  FakeUart thermostat_uart;
+  ITPSystemState state;
+  Heatpump heatpump{&heatpump_uart, &state};
+  Thermostat thermostat{&thermostat_uart, &heatpump, &state};
+
+  void run_for(uint32_t ms) {
+    for (const uint32_t end = now_ms + ms; now_ms < end; now_ms += 10) {
+      thermostat.loop();
+      heatpump.loop();
+    }
+  }
+
+  // Stops with a settings poll sent to the unit and its answer not yet read
+  void run_until_a_settings_poll_is_in_flight() {
+    const auto poll = bytes_of(SETTINGS_GET_REQUEST_COMPACT);
+    for (now_ms = 0; now_ms < 30000; now_ms += 10) {
+      heatpump.loop();
+      if (!heatpump_uart.written.empty() && heatpump_uart.written.back() == poll)
+        return;
+    }
+    FAIL() << "the heat pump was never polled for its settings";
+  }
+
+  void thermostat_sets_target(float degC) {
+    SettingsSetRequestPacket request;
+    request.set_target_temperature(degC);
+    thermostat_uart.push(request.raw_packet());
+  }
+
+  // What the thermostat is told when it asks for the settings
+  float target_the_thermostat_sees() {
+    thermostat_uart.written.clear();
+    thermostat_uart.push(frame(SETTINGS_GET_REQUEST));
+    run_for(500);
+    if (thermostat_uart.written.empty())
+      return NAN;
+    const auto &bytes = thermostat_uart.written.front();
+    return SettingsGetResponsePacket(RawPacket(bytes.data(), bytes.size())).get_target_temp();
+  }
+};
+
+TEST_F(SettingsAfterASet, AreNotAnsweredFromBeforeTheSet) {
+  run_until_a_settings_poll_is_in_flight();
+  run_for(200);  // The answer is cached
+  thermostat_sets_target(25);
+  run_for(200);
+
+  EXPECT_FLOAT_EQ(target_the_thermostat_sees(), 25);
+}
+
+TEST_F(SettingsAfterASet, AreNotAnsweredByAPollThatWasInFlight) {
+  run_until_a_settings_poll_is_in_flight();
+  thermostat_sets_target(25);  // Queued behind the poll, whose answer still says 18
+  run_for(200);
+
+  EXPECT_FLOAT_EQ(target_the_thermostat_sees(), 25);
+}
+
+TEST_F(SettingsAfterASet, ShowTheOldTargetIfTheUnitNeverTookTheSet) {
+  run_until_a_settings_poll_is_in_flight();
+  run_for(200);
+  heatpump_uart.ignore_sets = true;
+  thermostat_sets_target(25);
+  run_for(1500);  // Past the request timeout
+
+  const size_t before = heatpump_uart.written.size();
+  EXPECT_FLOAT_EQ(target_the_thermostat_sees(), 18);
+  EXPECT_GT(heatpump_uart.written.size(), before) << "answered without asking the unit";
 }
