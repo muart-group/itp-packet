@@ -13,6 +13,7 @@
 namespace itp_packet {
 
 static constexpr char THERMOSTAT_TAG[] = "mitsubishi_itp.thermostat";
+static constexpr uint32_t THERMOSTAT_MAX_CACHE_AGE = 10000;
 
 class Thermostat : public ITPPacketReader {
  public:

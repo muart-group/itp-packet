@@ -35,7 +35,7 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
         case GetCommand::SETTINGS:
           // If enhanced_mhk_ && auto_mode_ , we need to tell the MHK2 that we're in "auto" mode, despite the actual
           // mode
-          if (auto cached = sys_state_.check_heatpump_cache<SettingsGetResponsePacket>()) {
+          if (auto cached = sys_state_.check_heatpump_cache<SettingsGetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE)) {
             if (enhanced_mhk_ && auto_mode_)
               cached->set_mode(SettingsSetRequestPacket::MODE_BYTE_AUTO);
             return send_immediately(*cached);
@@ -49,31 +49,31 @@ Task Thermostat::handle_thermostat_request(RawPacket &raw_request_packet) {
           }
           return send_to_heatpump<GetRequestPacket, SettingsGetResponsePacket>(raw_request_packet);
         case GetCommand::CURRENT_TEMP:
-          if (auto cached = sys_state_.check_heatpump_cache<CurrentTempGetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<CurrentTempGetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, CurrentTempGetResponsePacket>(raw_request_packet);
         case GetCommand::ERROR_INFO:
-          if (auto cached = sys_state_.check_heatpump_cache<ErrorStateGetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<ErrorStateGetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, ErrorStateGetResponsePacket>(raw_request_packet);
         case GetCommand::RUN_STATE:
-          if (auto cached = sys_state_.check_heatpump_cache<RunStateGetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<RunStateGetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, RunStateGetResponsePacket>(raw_request_packet);
         case GetCommand::STATUS:
-          if (auto cached = sys_state_.check_heatpump_cache<StatusGetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<StatusGetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, StatusGetResponsePacket>(raw_request_packet);
         case GetCommand::FUNCTIONS_1:
-          if (auto cached = sys_state_.check_heatpump_cache<Functions1GetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<Functions1GetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, Functions1GetResponsePacket>(raw_request_packet);
         case GetCommand::FUNCTIONS_2:
-          if (auto cached = sys_state_.check_heatpump_cache<Functions2GetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<Functions2GetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, Functions2GetResponsePacket>(raw_request_packet);
         case GetCommand::ZONE_STATE:
-          if (auto cached = sys_state_.check_heatpump_cache<ZoneGetResponsePacket>())
+          if (auto cached = sys_state_.check_heatpump_cache<ZoneGetResponsePacket>(THERMOSTAT_MAX_CACHE_AGE))
             return send_immediately(*cached);
           return send_to_heatpump<GetRequestPacket, ZoneGetResponsePacket>(raw_request_packet);
         case GetCommand::THERMOSTAT_STATE_DOWNLOAD:
