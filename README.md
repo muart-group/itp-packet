@@ -56,8 +56,9 @@ test/coverage.sh  # build with coverage, run the tests, print how much of src/ t
 This needs [gcovr](https://gcovr.com) as well (`pipx install gcovr`). It prints a table per file and writes `build/coverage/coverage.xml`. There is no target to hit: the number is there to show which packets and fields no test touches yet.
 
 ## Formatting
-The code is formatted with clang-format 23.1.5 using the `.clang-format` in this repo. Other versions format a few things differently, so use this one (the script fetches it with pipx or uv):
+The code is formatted with clang-format using the `.clang-format` in this repo. Versions differ in a few details, so use the same one as CI. The script fetches the version in `CLANG_FORMAT_VERSION` with pipx or uv; the devcontainer sets that for you, otherwise set it first:
 ```sh
+export CLANG_FORMAT_VERSION=23.1.5
 test/format.sh          # format src/ and test/
 test/format.sh --check  # only report what would change
 ```

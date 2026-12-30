@@ -63,3 +63,6 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check formatting
         run: test/format.sh --check
+        env:
+          # Keep the same as containerEnv in esphome-components' .devcontainer/devcontainer.json
+          CLANG_FORMAT_VERSION: "23.1.5"
