@@ -9,7 +9,8 @@
             ],
             "cStandard": "c23",
             "cppStandard": "c++20",
-            "intelliSenseMode": "linux-clang-x64"
+            "compilerPath": "/usr/bin/gcc",
+            "intelliSenseMode": "linux-gcc-x64"
         }
     ],
     "version": 4
