@@ -181,6 +181,12 @@ Task Thermostat::send_immediately(Packet packet) {
 }
 
 void Thermostat::write_raw_packet_(const RawPacket &packet_to_send) const {
+  // If the thermostat has already started to transmit a new packet, this response should not be sent
+  if (byte_provider_.available()) {
+    ITP_LOGW(THERMOSTAT_TAG, "Skipping thermostat reply %02X/%02X; thermostat is transmitting",
+             packet_to_send.get_packet_type(), packet_to_send.get_command());
+    return;
+  }
   byte_provider_.write_array(packet_to_send.get_bytes(), packet_to_send.get_length());
 }
 
