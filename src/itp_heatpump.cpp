@@ -131,9 +131,7 @@ void Heatpump::invalidate_cached_response_for_(const RawPacket &request) {
   }
 }
 
-void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) {
-  request_queue_.push(std::move(req));
-}
+void Heatpump::enqueue_request(std::unique_ptr<RequestContext> req) { request_queue_.push(std::move(req)); }
 
 Task Heatpump::do_connect() {
   // Send connect packet
