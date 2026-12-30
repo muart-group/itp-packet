@@ -370,7 +370,7 @@ void Thermostat::compact_request_(RawPacket &request) {
       case GetCommand::RUN_STATE:
       case GetCommand::ZONE_STATE:
         if (request == RawPacket(PacketType::GET_REQUEST, 16).set_payload_byte(0, command)) {
-          // Use the same one-byte payload as our polls, saving 15 bytes (~69 ms at 2400 baud, 8E1).
+          // Use the same one-byte payload as our gets, saving 15 bytes (~69 ms at 2400 baud, 8E1).
           request = RawPacket(PacketType::GET_REQUEST, 1);
           request.set_payload_byte(0, command);
         }

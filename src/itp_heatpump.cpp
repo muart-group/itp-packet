@@ -93,7 +93,7 @@ void Heatpump::loop() {
       ITP_LOGW(HEATPUMP_TAG, "Discarded %u stale byte(s) from heat pump before sending request.", (unsigned) discarded);
     }
 
-    // Invalidate here rather than in enqueue_request: a poll that was already ahead of a set in the queue would
+    // Invalidate here rather than in enqueue_request: a get that was already ahead of a set in the queue would
     // put the old value back. Only one request is in flight at a time, so nothing can do that from here on.
     invalidate_cached_response_for_(current_request_ctx_->request.raw_packet());
 
