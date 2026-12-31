@@ -214,9 +214,10 @@ RawPacket Thermostat::keep_adapter_setpoint(RawPacket &raw_pkt) {
 void Thermostat::handle_state_upload(RawPacket &raw_pkt) {
   auto packet = ThermostatStateUploadPacket(std::move(raw_pkt));
   if (packet.reports_clock() && !fallback_clock_set_) {
-    // Start the fallback clock from the MHK's own, or from a placeholder if it has none
-    start_fallback_clock_(packet.reports_unset_clock() ? FALLBACK_CLOCK_PLACEHOLDER
-                                                       : packet.get_thermostat_timestamp());
+    // Start the fallback clock from the MHK's own, or from a placeholder if it has none or its date is invalid
+    const tm reported = packet.get_thermostat_timestamp();
+    const bool invalid_date = reported.tm_mon > 11 || reported.tm_mday == 0;  // Month 0 is read as 15
+    start_fallback_clock_(packet.reports_unset_clock() || invalid_date ? FALLBACK_CLOCK_PLACEHOLDER : reported);
   }
   if (packet.get_flags() & 0x04) {
     auto_mode_ = packet.get_auto_mode();

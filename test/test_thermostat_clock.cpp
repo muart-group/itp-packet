@@ -170,6 +170,33 @@ TEST_F(ThermostatClock, HelloStartsOverAndAnMhkWithoutAClockGetsThePlaceholder) 
   EXPECT_EQ(payload[PL_FLAGS], 0x07);
 }
 
+// A clock without a valid month or day can't be moved on past midnight, so it is replaced like an unset one.
+TEST_F(ThermostatClock, MhkClockWithAnInvalidDateGetsThePlaceholder) {
+  const uint32_t invalid[] = {
+      pack(2026, 0, 10, 23, 59, 58),   // month 0
+      pack(2026, 13, 10, 23, 59, 58),  // month 13
+      pack(2026, 12, 0, 23, 59, 58),   // day 0
+      pack(2017, 0, 0, 23, 59, 58),    // only a time of day
+  };
+  for (const uint32_t reported : invalid) {
+    SCOPED_TRACE(reported);
+    hello();
+    const uint32_t start = now_ms;
+    clock_upload(reported);
+    now_ms = start + 9000;
+    EXPECT_EQ(downloaded_timestamp(), pack(2024, 1, 1, 0, 0, 9)) << "the placeholder, 9 s on";
+  }
+}
+
+TEST_F(ThermostatClock, MhkClockInTheFirstAndLastMonthIsKept) {
+  clock_upload(pack(2026, 1, 1, 8, 0, 0));
+  EXPECT_EQ(downloaded_timestamp() >> 17, pack(2026, 1, 1, 0, 0, 0) >> 17);
+
+  hello();
+  clock_upload(pack(2026, 12, 31, 8, 0, 0));
+  EXPECT_EQ(downloaded_timestamp() >> 17, pack(2026, 12, 31, 0, 0, 0) >> 17);
+}
+
 TEST_F(ThermostatClock, RealTimeWinsOverTheFallbackClock) {
   clock_upload(pack(2028, 2, 28, 23, 59, 58));
   thermostat.set_timestruct_source([]() { return time_of(2026, 12, 10, 11, 14, 0); });
