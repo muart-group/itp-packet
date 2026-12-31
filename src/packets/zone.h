@@ -30,6 +30,9 @@ class ZoneSetRequestPacket : public Packet {
   }
   using Packet::Packet;
 
+  // A request names one zone, as the stock wall controller does: it switches zones one at a time. The mask is
+  // replaced, not added to, so a second call on the same packet leaves only the last zone named. Build a new packet
+  // for each zone. Whether a unit would accept several zones in one request is not known.
   ZoneSetRequestPacket &set_zone_active(uint8_t zone, bool active);
 
   std::string to_string() const override;
