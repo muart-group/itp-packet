@@ -10,7 +10,7 @@ Originally extracted from the [Mitsubishi ITP ESPHome component](https://github.
 In the [Mitsubishi ITP ESPHome component](https://github.com/muart-group/esphome-components/tree/dev/components/mitsubishi_itp) this library is primarily used by:
 - Using the RawPacket constructor to create a RawPacket from an array of bytes.
 - Using specific Packet constructors to wrap the RawPacket with useful functions.
-- Implementing the PacketProcessor interface to easily handle incoming packets.
+- Implementing the ITPPacketReceiver interface to easily handle incoming packets.
 
 ## Including
 To include in your custom component, you can use:
