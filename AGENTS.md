@@ -75,6 +75,16 @@ Always mention:
 
 For example, "Reply to thermostat from cache" is not enough for a commit that also starts responding to unknown `SetRequest`s before the heat pump does.
 
+## Say when an AI agent helped
+
+End the message of any commit an AI agent helped write with an `Assisted-by:` line naming the agent:
+
+```
+Assisted-by: Claude
+```
+
+Don't add a `Co-Authored-By:` line for an agent, even if your tool does so by default. The person making the commit is its author and is responsible for it.
+
 ## Prefer the simple version
 
 - Implement what was asked, then stop. Propose further safeguards in the PR, with the log or test that shows they are needed.
